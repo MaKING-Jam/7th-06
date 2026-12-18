@@ -1,0 +1,5 @@
+# type(scope): 한 줄 요약
+# 예시   feat(player): Shift를 누르면 은신 이동
+# 유형   feat fix refactor perf art sound docs test build chore
+# 범위   player npc incident minigame audience ui audio webgl repo
+# 필요하면 빈 줄 뒤에 이유와 테스트 결과를 적고 마지막에 Refs #번호를 작성합니다.

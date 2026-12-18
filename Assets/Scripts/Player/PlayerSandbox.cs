@@ -1,4 +1,5 @@
 using UnityEngine;
+using MakingJam.Core;
 
 namespace MakingJam.Player
 {
@@ -6,6 +7,8 @@ namespace MakingJam.Player
     public sealed class PlayerSandbox : MonoBehaviour
     {
         public PlayerController player;
+        public GameManager game;
+        static readonly string[] RoundNames = { "아침", "낮", "밤" };
         float releaseAt;
         string status;
         Font font;
@@ -23,7 +26,14 @@ namespace MakingJam.Player
         {
             player.BananaRequested += OnBanana;
             player.InteractionRequested += OnInteract;
+            if (game)
+            {
+                game.RoundStarted += OnRoundStarted;
+                game.GameEnded += Release;
+            }
         }
+
+        void OnRoundStarted(Round round) => Release();
 
         void OnBanana(Vector2 position)
         {
@@ -48,6 +58,8 @@ namespace MakingJam.Player
 
         void Release()
         {
+            nearby = null;
+            if (releaseAt <= 0) return;
             player.SetInstalling(false);
             player.SetMinigame(false);
             releaseAt = 0;
@@ -56,6 +68,11 @@ namespace MakingJam.Player
 
         void OnDisable()
         {
+            if (game)
+            {
+                game.RoundStarted -= OnRoundStarted;
+                game.GameEnded -= Release;
+            }
             if (!player) return;
             player.BananaRequested -= OnBanana;
             player.InteractionRequested -= OnInteract;
@@ -82,6 +99,28 @@ namespace MakingJam.Player
             if (scale <= 0) return;
             label.fontSize = Mathf.RoundToInt(16 * scale);
             var oldColor = GUI.color;
+            if (game && game.State != GameState.Playing)
+            {
+                bool ready = game.State == GameState.Ready;
+                float center = Screen.width / 2f;
+                float mid = Screen.height / 2f;
+                Badge(new Rect(center - 155 * scale, mid - 60 * scale, 310 * scale, 50 * scale),
+                    ready ? "아침 · 낮 · 밤" : "게임 종료", Color.cyan);
+                GUI.color = Color.white;
+                var button = new GUIStyle(GUI.skin.button) { font = font, fontSize = label.fontSize };
+                if (GUI.Button(new Rect(center - 100 * scale, mid, 200 * scale, 48 * scale),
+                    ready ? "게임 시작" : "다시 시작", button))
+                    game.StartGame();
+                GUI.color = oldColor;
+                return;
+            }
+            if (game)
+            {
+                int index = (int)game.CurrentRound;
+                int time = Mathf.CeilToInt(game.RemainingSeconds);
+                Badge(new Rect(10 * scale, 8 * scale, 200 * scale, 32 * scale),
+                    $"{index + 1}R   {RoundNames[index]}   {time / 60:00}:{time % 60:00}", Color.white);
+            }
             int zone = player.transform.position.x < -6 ? 0 : player.transform.position.x < 6 ? 1 : 2;
             for (int i = 0; i < Zones.Length; i++)
                 Badge(new Rect(Screen.width / 2f + (i - 1.5f) * 110 * scale, 8 * scale,

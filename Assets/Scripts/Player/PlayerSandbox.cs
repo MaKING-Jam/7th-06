@@ -1,0 +1,102 @@
+using UnityEngine;
+
+namespace MakingJam.Player
+{
+    // PlayerTest 씬에서만 퀘스트 응답을 대신한다.
+    public sealed class PlayerSandbox : MonoBehaviour
+    {
+        public PlayerController player;
+        float releaseAt;
+        string status;
+        Font font;
+        GUIStyle label;
+        PlayerInteractionTarget nearby;
+        static readonly string[] Zones = { "공원", "상가 거리", "공사장" };
+
+        void Awake()
+        {
+            font = Font.CreateDynamicFontFromOSFont(
+                new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 20);
+        }
+
+        void OnEnable()
+        {
+            player.BananaRequested += OnBanana;
+            player.InteractionRequested += OnInteract;
+        }
+
+        void OnBanana(Vector2 position)
+        {
+            status = "바나나 설치 중";
+            player.SetInstalling(true);
+            releaseAt = Time.time + 1f;
+        }
+
+        void OnInteract(PlayerInteractionTarget target)
+        {
+            status = target.name + " 구출 연습";
+            player.SetMinigame(true);
+            releaseAt = Time.time + 2f;
+        }
+
+        void Update()
+        {
+            nearby = player.CanAct ? player.FindTarget() : null;
+            if (releaseAt > 0 && (Time.time >= releaseAt || Input.GetKeyDown(KeyCode.Escape)))
+                Release();
+        }
+
+        void Release()
+        {
+            player.SetInstalling(false);
+            player.SetMinigame(false);
+            releaseAt = 0;
+            status = null;
+        }
+
+        void OnDisable()
+        {
+            if (!player) return;
+            player.BananaRequested -= OnBanana;
+            player.InteractionRequested -= OnInteract;
+            Release();
+        }
+
+        void Badge(Rect rect, string text, Color color)
+        {
+            GUI.color = new Color(0.035f, 0.06f, 0.14f, 0.96f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = color;
+            GUI.Label(rect, text, label);
+            GUI.color = Color.white;
+        }
+
+        void OnGUI()
+        {
+            if (!player || !Camera.main) return;
+            label ??= new GUIStyle(GUI.skin.label) {
+                font = font, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold,
+                normal = { textColor = Color.white }
+            };
+            float scale = Mathf.Min(Screen.width / 960f, Screen.height / 540f);
+            if (scale <= 0) return;
+            label.fontSize = Mathf.RoundToInt(16 * scale);
+            var oldColor = GUI.color;
+            int zone = player.transform.position.x < -6 ? 0 : player.transform.position.x < 6 ? 1 : 2;
+            for (int i = 0; i < Zones.Length; i++)
+                Badge(new Rect(Screen.width / 2f + (i - 1.5f) * 110 * scale, 8 * scale,
+                    108 * scale, 32 * scale), Zones[i], i == zone ? Color.cyan : Color.gray);
+
+            Vector3 point = Camera.main.WorldToScreenPoint(player.transform.position);
+            string hint = status ?? (nearby ? "Space  " + nearby.name : "나대용");
+            float x = Mathf.Clamp(point.x, 90 * scale, Screen.width - 90 * scale);
+            float y = Screen.height - point.y - 62 * scale;
+            if (y < 44 * scale) y = Screen.height - point.y + 34 * scale;
+            Badge(new Rect(x - 90 * scale, y, 180 * scale, 29 * scale), hint,
+                nearby || status != null ? Color.yellow : Color.cyan);
+            Badge(new Rect(0, Screen.height - 34 * scale, Screen.width, 34 * scale),
+                "WASD  이동     |     Shift  바나나     |     Space  노란 마름모와 상호작용     |     Esc  취소     |     짙은 남색  장애물", Color.white);
+            GUI.color = oldColor;
+        }
+    }
+}

@@ -38,6 +38,7 @@ public class MinigameCat : MiniGame
         }
 
         if (!Input.GetKeyDown(KeyCode.Space)) return;
+        MakingJam.Core.GameAudio.Play("s28_tap_1", .25f);
         presses++;
         progress.normalizedValue = (float)presses / Target;
         if (presses >= Target) EndGame();

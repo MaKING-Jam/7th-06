@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace MakingJam.NPC
 {
-    // 기획안 v2.4 4장 수치표. 프로토타입 px는 town_base.png 원본 픽셀과 같은 축척이다.
+    // 기획안 4장 수치표(2026-12-19 수정본). 프로토타입 px는 town_base.png 원본 픽셀과 같은 축척이다.
     // 맵 2172px = 36유닛이므로 1유닛 = 60.33px로 변환한다.
     public static class NpcTuning
     {
@@ -44,8 +44,9 @@ namespace MakingJam.NPC
         public static readonly float WitnessArrival = Px(30);
         public static readonly float OfficerPreempt = Px(30);
         public static readonly Vector2 OfficerSpotOffset = new Vector2(Px(40), -Px(40));
-        public static readonly float BananaNearDouble = Px(220);
-        public static readonly float BananaNearHalf = Px(450);
+        // 구출한 순간 정의로와의 거리로 정하는 박수 배수(장치 4종 모두)
+        public static readonly float OfficerNearDouble = Px(220);
+        public static readonly float OfficerNearHalf = Px(450);
         public static readonly float MegaphoneRadius = Px(480);
         public const float MegaphoneResident = 22;
         public const float MegaphoneOfficer = 15;
@@ -62,12 +63,13 @@ namespace MakingJam.NPC
         public const float RetargetRatio = .85f;
 
         // 바나나 미끄러짐
+        // 피해자는 200px, 부딪힌 주민은 충돌할 때마다 50px씩 줄어든 거리(최소 50px)를 이어서 미끄러진다.
         public static readonly float SlipSpeed = Px(300);
-        public const float SlipSeconds = .7f;
+        public static readonly float SlipDistance = Px(200);
+        public static readonly float BumpDistanceStep = Px(50);
+        public static readonly float BumpMinDistance = Px(50);
         public static readonly float BumpRadius = Px(50);
-        public static readonly float BumpSpeed = Px(255);
-        public const float BumpSeconds = .45f;
-        public static readonly float BumpWobble = Px(60);
+        public static float BumpDistance(int combo) => Mathf.Max(BumpMinDistance, SlipDistance - BumpDistanceStep * combo);
         public const float StunSeconds = 5;
         public const int ComboPoints = 40;
 
@@ -78,7 +80,7 @@ namespace MakingJam.NPC
 
         public static float RepeatFactor(int previousUses) => Mathf.Max(.4f, 1 - .2f * previousUses);
 
-        public static float BananaMultiplier(float officerDistance) =>
-            officerDistance <= BananaNearDouble ? 2 : officerDistance <= BananaNearHalf ? 1.5f : 1;
+        public static float NearOfficerMultiplier(float officerDistance) =>
+            officerDistance <= OfficerNearDouble ? 2 : officerDistance <= OfficerNearHalf ? 1.5f : 1;
     }
 }

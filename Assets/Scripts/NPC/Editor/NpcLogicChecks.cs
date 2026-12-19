@@ -55,12 +55,15 @@ namespace MakingJam.NPC
             Require(Mathf.Abs(NpcTuning.Px(2172) - 36) < .001f, "map width");
             Require(Mathf.Abs(NpcTuning.ResidentRange - 3.149f) < .01f, "resident range 190px");
             Require(Mathf.Abs(NpcTuning.OfficerDispatch - 2.072f) < .01f, "dispatch speed 125px");
-            Require(NpcTuning.BananaMultiplier(NpcTuning.Px(200)) == 2 &&
-                    NpcTuning.BananaMultiplier(NpcTuning.Px(400)) == 1.5f &&
-                    NpcTuning.BananaMultiplier(NpcTuning.Px(500)) == 1, "banana proximity multiplier");
+            Require(NpcTuning.NearOfficerMultiplier(NpcTuning.Px(200)) == 2 &&
+                    NpcTuning.NearOfficerMultiplier(NpcTuning.Px(400)) == 1.5f &&
+                    NpcTuning.NearOfficerMultiplier(NpcTuning.Px(500)) == 1, "officer proximity multiplier");
             Require(NpcTuning.RepeatFactor(0) == 1 && Mathf.Abs(NpcTuning.RepeatFactor(1) - .8f) < .001f &&
                     NpcTuning.RepeatFactor(9) == .4f, "repeat factor -20% min 40%");
-            Require(Mathf.Abs(NpcTuning.SlipSpeed * NpcTuning.SlipSeconds - NpcTuning.Px(210)) < .001f, "slip 210px");
+            Require(Mathf.Abs(NpcTuning.SlipDistance - NpcTuning.Px(200)) < .001f, "slip 200px");
+            Require(Mathf.Abs(NpcTuning.BumpDistance(1) - NpcTuning.Px(150)) < .001f &&
+                    Mathf.Abs(NpcTuning.BumpDistance(2) - NpcTuning.Px(100)) < .001f &&
+                    Mathf.Abs(NpcTuning.BumpDistance(9) - NpcTuning.Px(50)) < .001f, "bump distance -50px min 50px");
         }
 
         static void CheckMapPatrol()
@@ -247,15 +250,31 @@ namespace MakingJam.NPC
         static void CheckSlip()
         {
             var victim = new PatrolBrain(false, Vector2.zero, null, 0);
-            victim.Slide(Vector2.right * 3, .7f, true);
+            victim.Slide(Vector2.right, NpcTuning.SlipDistance, true);
             var signal = NpcSignal.None;
-            for (int i = 0; i < 8 && signal != NpcSignal.Stopped; i++) signal = Step(victim, true, true);
+            for (int i = 0; i < 10 && signal != NpcSignal.Stopped; i++) signal = Step(victim, true, true);
             Require(signal == NpcSignal.Stopped && victim.State == NpcState.Victim, "victim stops");
-            Require(Mathf.Abs(victim.Position.x - 2.1f) < .31f, "slide distance");
+            Require(Mathf.Abs(victim.Position.x - NpcTuning.SlipDistance) < .01f, "slide 200px exactly");
             Require(victim.Suspicion == 0, "victim sees nothing");
+
+            // 부딪히면 그 자리에서 멈춘다.
+            var stopped = new PatrolBrain(false, Vector2.zero, null, 2);
+            stopped.Slide(Vector2.right, NpcTuning.SlipDistance, true);
+            Step(stopped);
+            float at = stopped.Position.x;
+            stopped.StopSlide();
+            Require(Step(stopped) == NpcSignal.Stopped && Mathf.Abs(stopped.Position.x - at) < .0001f, "stop at bump");
+
+            // 벽에 닿으면 즉시 멈춘다.
+            var walled = new PatrolBrain(false, Vector2.zero, null, 3) { Blocked = (p, step) => p.x + step.x > .6f };
+            walled.Slide(Vector2.right, NpcTuning.SlipDistance, true);
+            signal = NpcSignal.None;
+            for (int i = 0; i < 10 && signal != NpcSignal.Stopped; i++) signal = Step(walled);
+            Require(signal == NpcSignal.Stopped && walled.Position.x <= .6f, "stop at wall");
+
             var bumped = new PatrolBrain(false, Vector2.zero, null, 1);
-            bumped.Slide(Vector2.right, .45f, false);
-            for (int i = 0; i < 5; i++) Step(bumped);
+            bumped.Slide(Vector2.right, NpcTuning.BumpDistance(1), false);
+            for (int i = 0; i < 7; i++) Step(bumped);
             Require(bumped.State == NpcState.Stunned, "bumped resident stunned");
             for (int i = 0; i < 52; i++) Step(bumped, true, true);
             Require(bumped.State == NpcState.Patrol, "recover after 5 seconds");

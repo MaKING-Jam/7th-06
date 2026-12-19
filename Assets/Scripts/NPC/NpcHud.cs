@@ -102,6 +102,9 @@ namespace MakingJam.NPC
 
         // ---- 미니맵: 맵 전체(36×12유닛)를 그대로 줄인다 ----
         static readonly Rect MapArea = new Rect(752, 434, 196, 65);
+        const float MapOpacity = .5f;
+        Texture mapTexture;
+        bool mapLookedUp;
 
         static Vector2 MapPoint(Vector2 point) => new Vector2(
             MapArea.x + Mathf.Clamp01((point.x + 18) / 36) * MapArea.width,
@@ -113,15 +116,49 @@ namespace MakingJam.NPC
             Fill(new Rect(p.x - size / 2, p.y - size / 2, size, size), color);
         }
 
-        // 속이 빈 네모: 아직 설치하지 않은 미션 자리
-        static void Frame(Vector2 point, Color color, float size)
+        // 미니맵 아이콘: 칸 없이 그림만 원래 밝기로 그린다(바탕 맵은 연하게 깔려 있다).
+        // tint로 상태를 나타낸다. 흰색 = 그대로, 회색 반투명 = 쿨타임.
+        static void Icon(Vector2 point, Texture texture, Rect uv, float size, Color tint)
         {
+            if (!texture) { Dot(point, tint, size * .6f); return; }
             var p = MapPoint(point);
-            var r = new Rect(p.x - size / 2, p.y - size / 2, size, size);
-            Fill(new Rect(r.x, r.y, r.width, 1.5f), color);
-            Fill(new Rect(r.x, r.yMax - 1.5f, r.width, 1.5f), color);
-            Fill(new Rect(r.x, r.y, 1.5f, r.height), color);
-            Fill(new Rect(r.xMax - 1.5f, r.y, 1.5f, r.height), color);
+            float aspect = uv.width * texture.width / Mathf.Max(1, uv.height * texture.height);
+            float w = aspect >= 1 ? size : size * aspect, h = aspect >= 1 ? size / aspect : size;
+            GUI.color = tint;
+            GUI.DrawTextureWithTexCoords(new Rect(p.x - w / 2, p.y - h / 2, w, h), texture, uv);
+            GUI.color = Color.white;
+        }
+
+        static void Icon(Vector2 point, Sprite sprite, float size, Color tint)
+        {
+            if (!sprite) { Dot(point, tint, size * .6f); return; }
+            var t = sprite.texture;
+            var r = sprite.textureRect;
+            Icon(point, t, new Rect(r.x / t.width, r.y / t.height, r.width / t.width, r.height / t.height), size, tint);
+        }
+
+        // 나대용·정의로는 프로토타입처럼 흰 테두리 원으로 표시한다.
+        static Texture2D disc;
+        static void Circle(Vector2 point, Color color, float size)
+        {
+            if (!disc)
+            {
+                const int n = 32;
+                disc = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x + .5f, y + .5f), Vector2.one * n / 2) / (n / 2f);
+                    disc.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01((1 - d) * n / 2)));
+                }
+                disc.Apply(false, true);
+            }
+            var p = MapPoint(point);
+            GUI.color = Color.white;
+            GUI.DrawTexture(new Rect(p.x - size / 2 - 1.5f, p.y - size / 2 - 1.5f, size + 3, size + 3), disc);
+            GUI.color = color;
+            GUI.DrawTexture(new Rect(p.x - size / 2, p.y - size / 2, size, size), disc);
+            GUI.color = Color.white;
         }
 
         // 길을 실제로 막는 큰 장애물(분수대)만 회색으로 그린다.
@@ -135,27 +172,56 @@ namespace MakingJam.NPC
         void DrawMap()
         {
             Fill(new Rect(MapArea.x - 6, MapArea.y - 6, MapArea.width + 12, MapArea.height + 12), Ink);
-            float third = MapArea.width / 36f;
-            Fill(new Rect(MapArea.x, MapArea.y, third * 12.4f, MapArea.height), new Color(.2f, .42f, .24f));
-            Fill(new Rect(MapArea.x + third * 12.4f, MapArea.y, third * 11.8f, MapArea.height), new Color(.42f, .38f, .36f));
-            Fill(new Rect(MapArea.x + third * 24.2f, MapArea.y, third * 11.8f, MapArea.height), new Color(.48f, .38f, .22f));
-            Block(new Vector2(-13.6f, -1.5f), new Vector2(2.6f, 1.3f));
+            if (!mapLookedUp)
+            {
+                mapLookedUp = true;
+                var town = GameObject.Find("Town Map");
+                if (town && town.TryGetComponent<SpriteRenderer>(out var map) && map.sprite) mapTexture = map.sprite.texture;
+            }
+            if (mapTexture)
+            {
+                // 맵 그림(36×12유닛)이 미니맵 범위와 같아서 그대로 줄여 연하게 깐다.
+                GUI.color = new Color(1, 1, 1, MapOpacity);
+                GUI.DrawTexture(MapArea, mapTexture, ScaleMode.StretchToFill);
+                GUI.color = Color.white;
+            }
+            else
+            {
+                float third = MapArea.width / 36f;
+                Fill(new Rect(MapArea.x, MapArea.y, third * 12.4f, MapArea.height), new Color(.2f, .42f, .24f));
+                Fill(new Rect(MapArea.x + third * 12.4f, MapArea.y, third * 11.8f, MapArea.height), new Color(.42f, .38f, .36f));
+                Fill(new Rect(MapArea.x + third * 24.2f, MapArea.y, third * 11.8f, MapArea.height), new Color(.48f, .38f, .22f));
+            }
+            // 맵 그림을 못 찾았을 때만 분수대를 따로 그린다.
+            if (!mapTexture) Block(new Vector2(-13.6f, -1.5f), new Vector2(2.6f, 1.3f));
             foreach (var actor in director.Residents)
                 if (actor && actor.isActiveAndEnabled) Dot(actor.transform.position, Color.white, 3);
+            // 미션 아이콘: 고정 장치는 장치 그림(나무 위 고양이·사다리·풍선 노점), 바나나는 껍질.
+            // 사고 중에는 깜빡이고, 증거 단계는 증거 그림, 쿨타임 중에는 회색으로 흐리게 보인다.
+            var art = NpcArtLibrary.Load();
+            bool blink = Mathf.FloorToInt(Time.unscaledTime * 3) % 2 == 0;
             for (int i = 0; i < slots.Length; i++)
             {
                 var slot = slots[i];
-                if (slot.Phase == Phase.Idle)
+                var quest = (NpcQuest)i;
+                var trap = i > 0 ? traps[i - 1] : null;
+                if (slot.Phase == Phase.Idle && !trap) continue;
+                Vector2 at = slot.Phase == Phase.Idle ? (Vector2)trap.transform.position : slot.Site;
+                if (slot.Phase == Phase.Incident && !blink) continue;
+                var tint = slot.Phase == Phase.Idle && CooldownOf(quest) > 0 ? new Color(.6f, .6f, .6f, .55f) : Color.white;
+                if (slot.Phase == Phase.Evidence && art)
+                    Icon(at, art.Evidence(quest, 0), 13, tint);
+                else if (quest == NpcQuest.Banana)
+                    Icon(at, BananaIcon(), new Rect(0, 0, 1, 1), 13, tint);
+                else
                 {
-                    // 고양이·사다리·풍선 미션 자리는 항상 보인다. 쿨타임 중이면 회색.
-                    var trap = i > 0 ? traps[i - 1] : null;
-                    if (trap) Frame(trap.transform.position, CooldownOf((NpcQuest)i) > 0 ? Color.gray : Gold, 8);
-                    continue;
+                    var view = trap ? trap.transform.Find("Art") : null;
+                    var sprite = view && view.TryGetComponent<SpriteRenderer>(out var r) ? r.sprite : null;
+                    Icon(at, sprite, 16, tint);
                 }
-                Dot(slot.Site, slot.Phase == Phase.Incident ? Coral : slot.Phase == Phase.Evidence ? Mint : Gold, 7);
             }
-            Dot(director.Officer.transform.position, Blue, 7);
-            Dot(player.transform.position, Coral, 6);
+            Circle(director.Officer.transform.position, Blue, 8);
+            Circle(player.transform.position, Coral, 8);
         }
 
         static bool OnScreen(Camera cam, Vector2 point)
@@ -191,7 +257,7 @@ namespace MakingJam.NPC
         }
 
         // #21의 코드 픽셀 껍질. 미리보기와 설치 완료 표시에 같은 텍스처를 사용한다.
-        void DrawPeel(Vector2 p, bool preview)
+        Texture2D BananaIcon()
         {
             if (!bananaIcon)
             {
@@ -224,6 +290,12 @@ namespace MakingJam.NPC
                     });
                 bananaIcon.Apply(false, true);
             }
+            return bananaIcon;
+        }
+
+        void DrawPeel(Vector2 p, bool preview)
+        {
+            BananaIcon();
             GUI.color = new Color(1, 1, 1, preview ? .55f : 1f);
             GUI.DrawTexture(new Rect(p.x - 16, p.y - 6, 32, 26), bananaIcon);
             GUI.color = Color.white;

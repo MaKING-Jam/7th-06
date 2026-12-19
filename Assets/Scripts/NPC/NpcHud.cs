@@ -233,28 +233,23 @@ namespace MakingJam.NPC
 
         void DrawActors(Camera cam)
         {
-            foreach (var actor in director.Residents)
-            {
-                if (!actor || !actor.isActiveAndEnabled) continue;
-                var state = actor.Brain.State;
-                string text = state == NpcState.Witness ? "신고하러!" : state == NpcState.Stunned ? "기절" : null;
-                if (text == null || !OnScreen(cam, actor.transform.position)) continue;
-                Vector2 p = ScreenPoint(cam, actor.transform.position);
-                Label(p.x - 32, p.y - 82, 64, text, state == NpcState.Witness ? Coral : Gold);
-            }
+            // 주민의 의심·신고·기절은 NpcView의 게이지·아이콘·기절 그림이 보여 준다.
             var officer = director.Officer;
             if (!OnScreen(cam, officer.transform.position)) return;
             var pos = ScreenPoint(cam, officer.transform.position);
-            string title = officer.Brain.State switch
-            {
-                NpcState.Chasing => "!  추격",
-                NpcState.Responding => "!  출동",
-                NpcState.Searching => "?  수색",
-                NpcState.Investigating => "?  증거 조사",
-                NpcState.OnSite => "!  구출",
-                _ => "정의로"
-            };
-            Label(pos.x - 46, pos.y - 98, 92, title, officer.Brain.State == NpcState.Patrol ? Blue : Coral);
+            // 프로토타입처럼 발밑에 파란 이름표, 증거를 조사하는 동안만 머리 위에 "조사 중…".
+            Tag(pos.x - 30, pos.y + 2, 60, "정의로", new Color(.18f, .36f, .83f), Color.white);
+            if (officer.Brain.State == NpcState.Investigating && director.Inspecting.HasValue)
+                Tag(pos.x - 36, pos.y - 122, 72, "조사 중…", new Color(.81f, .88f, 1f), new Color(.11f, .17f, .33f));
+        }
+
+        void Tag(float x, float y, float width, string text, Color fill, Color ink)
+        {
+            Rect area = new Rect(Mathf.Clamp(x, 0, Width - width), y, width, 20);
+            Fill(new Rect(area.x - 1.5f, area.y - 1.5f, area.width + 3, area.height + 3), new Color(.07f, .07f, .07f));
+            Fill(area, fill);
+            caption.normal.textColor = ink;
+            GUI.Label(area, text, caption);
         }
 
         // #21의 코드 픽셀 껍질. 미리보기와 설치 완료 표시에 같은 텍스처를 사용한다.
@@ -394,6 +389,10 @@ namespace MakingJam.NPC
                 DrawPlayHud();
                 if (director.GraceRemaining > 0) Label(18, 87, 240, "들킨 직후 · 잠깐 의심이 쌓이지 않음", Mint);
                 if (Time.time < MessageUntil) Label(240, 110, 480, Message, Gold);
+                int witnesses = 0;
+                foreach (var actor in director.Residents)
+                    if (actor && actor.isActiveAndEnabled && actor.Brain.State == NpcState.Witness) witnesses++;
+                if (witnesses > 0) Label(300, 476, 360, $"목격자 {witnesses}명이 정의로에게 가는 중!", Coral);
             }
             finally
             {

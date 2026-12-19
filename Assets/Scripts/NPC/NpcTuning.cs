@@ -40,7 +40,8 @@ namespace MakingJam.NPC
         public static readonly float CrowdRadius = Px(380);
         public static readonly float AudienceRadius = Px(150);
         public static readonly float CleanupRange = Px(60);
-        public static readonly float EvidenceFound = Px(25);
+        // 정의로가 증거 위에 정확히 올라서야 발견한다(0.05유닛 ≈ 3px).
+        public const float EvidenceFound = .05f;
         public static readonly float WitnessArrival = Px(30);
         public static readonly float OfficerPreempt = Px(30);
         public static readonly Vector2 OfficerSpotOffset = new Vector2(Px(40), -Px(40));

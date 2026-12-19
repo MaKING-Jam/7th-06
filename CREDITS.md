@@ -21,4 +21,4 @@
 
 <!-- 배포 조건에 따라 필요한 문구와 라이선스 전문을 포함합니다. -->
 
-[AI 사용 내역](AI%20Disclosure.md)
+[AI 사용 내역](AI_DISCLOSURE.md)

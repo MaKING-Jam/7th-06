@@ -285,7 +285,6 @@ namespace MakingJam.NPC
             cone.color = new Color(tint.r, tint.g, tint.b, brain.SeesPlayer ? .34f : 0.22f);
             if (!agent.IsOfficer && brain.SeesPlayer && ratio > 0) cone.color = new Color(1, .3f, .2f, .34f);
             cone.transform.right = brain.Facing;
-            if (brain.Pursuing) cone.color = new Color(1f, .25f, .18f, .32f);
             if (dispatchShadow)
             {
                 dispatchShadow.enabled = brain.State == NpcState.Responding;
@@ -359,13 +358,9 @@ namespace MakingJam.NPC
                         approaching ? Frame(dispatchWalk, 9, row, 4) : Frame(dispatchRun, 11, row, 4);
                     if (!frame) frame = Frame(skin.run, 11, row, 4);
                     break;
-                case NpcState.Chasing:
-                    frame = skin.run.Length >= 12 ? Frame(skin.run, 11, row, 4) : Frame(skin.walk, 11, row, 4);
-                    break;
                 case NpcState.OnSite:
                     frame = skin.signal.Length > 0 ? Frame(skin.signal, 4) : Frame(skin.idle, 2, row, 2);
                     break;
-                case NpcState.Searching:
                 case NpcState.Investigating when !moving:
                     frame = skin.inspect.Length > 0 ? Frame(skin.inspect, 3) : Frame(skin.idle, 2, row, 2);
                     break;

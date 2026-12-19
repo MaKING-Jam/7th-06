@@ -129,7 +129,6 @@ namespace MakingJam.NPC
             SetInstalling(false);
             ClearBanana();
             Frozen = false;
-            graceUntil = 0;
             SetAfternoon(false);
             if (officer) officer.Brain?.ResetObservation();
             foreach (var actor in residents)
@@ -146,6 +145,13 @@ namespace MakingJam.NPC
         const float HornSeconds = 6;
         readonly HashSet<NpcAgent> listeners = new HashSet<NpcAgent>();
         float hornUntil, hornRate;
+
+        // 들키면 확성기로 부른 주민의 의심 상승도 거기서 끝난다.
+        void StopHorn()
+        {
+            hornUntil = 0;
+            listeners.Clear();
+        }
         Attempt hornAttempt;
 
         // 호출 범위는 플레이어 기준, 목적지는 가장 가까운 진행 중 사고다.
@@ -168,7 +174,7 @@ namespace MakingJam.NPC
             hornUntil = Now + HornSeconds;
             hornRate = suspicion / HornSeconds;
             Gather(origin, radius, suspicion, target);
-            if (officerSuspicion > 0 && HasOfficer && Now >= graceUntil &&
+            if (officerSuspicion > 0 && HasOfficer &&
                 Vector2.Distance(officer.transform.position, origin) <= radius &&
                 officer.Brain.RaiseSuspicion(officerSuspicion))
                 Notify(officer, hornAttempt);
@@ -191,7 +197,7 @@ namespace MakingJam.NPC
                 if (TryReserve(incident, out var seat))
                 {
                     brain.Gather(seat, incident.Position);
-                    if (forced != null && increase > 0 && Now >= graceUntil) listeners.Add(actor);
+                    if (forced != null && increase > 0) listeners.Add(actor);
                 }
             }
         }

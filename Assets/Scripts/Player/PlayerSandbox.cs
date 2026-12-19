@@ -4,7 +4,7 @@ using MakingJam.Items;
 
 namespace MakingJam.Player
 {
-    // Main 씬의 시작·종료 화면과 확성기 호출 범위를 그린다.
+    // Main 씬의 종료 화면과 확성기 호출 범위를 그린다.
     public sealed class PlayerSandbox : MonoBehaviour
     {
         public PlayerController player;
@@ -21,6 +21,7 @@ namespace MakingJam.Player
         {
             // WebGL에는 OS 글꼴이 없으므로 프로젝트에 포함한 한글 글꼴을 쓴다.
             font = MakingJam.NPC.GameFont.Get();
+            if (game && game.State == GameState.Ready) OpeningScreen.Create(game, font);
         }
 
         void OnEnable()
@@ -90,17 +91,17 @@ namespace MakingJam.Player
             if (scale <= 0) return;
             label.fontSize = Mathf.RoundToInt(16 * scale);
             var oldColor = GUI.color;
-            if (game && game.State != GameState.Playing)
+            if (game && game.State == GameState.Finished)
             {
-                bool ready = game.State == GameState.Ready;
+
                 float center = Screen.width / 2f;
                 float mid = Screen.height / 2f;
                 Badge(new Rect(center - 155 * scale, mid - 60 * scale, 310 * scale, 50 * scale),
-                    ready ? "아침 · 낮 · 밤" : "게임 종료", Color.cyan);
+                    "게임 종료", Color.cyan);
                 GUI.color = Color.white;
                 var button = new GUIStyle(GUI.skin.button) { font = font, fontSize = label.fontSize };
                 if (GUI.Button(new Rect(center - 100 * scale, mid, 200 * scale, 48 * scale),
-                    ready ? "게임 시작" : "다시 시작", button))
+                    "다시 시작", button))
                     game.StartGame();
                 GUI.color = oldColor;
                 return;

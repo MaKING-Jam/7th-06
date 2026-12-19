@@ -14,11 +14,6 @@ namespace MakingJam.NPC
             CheckMapPatrol();
             CheckWitness();
             CheckOfficer();
-            var searcher = new PatrolBrain(true, Vector2.zero, null, 3);
-            searcher.Search(1.5f);
-            Require(searcher.State == NpcState.Searching, "search");
-            for (int i = 0; i < 16; i++) Step(searcher);
-            Require(searcher.State == NpcState.Patrol, "resume after search");
             var visitor = new PatrolBrain(false, Vector2.zero, new[] { Vector2.left * 12 }, 5);
             visitor.SetVisits(new[] { Vector2.right });
             visitor.PrioritizeVisit(0);
@@ -26,7 +21,8 @@ namespace MakingJam.NPC
             Require(visitor.Position.x > .9f, "prioritize armed quest");
             CheckCrowd();
             CheckLiveFeedback();
-            CheckChaseAndVisits();
+            CheckVisits();
+            CheckLookAround();
             CheckInspection();
             CheckSlip();
             Debug.Log("NPC patrol, vision, report, dispatch, slip and inspection checks passed.");
@@ -118,6 +114,32 @@ namespace MakingJam.NPC
             }
         }
 
+        // 경유점에서 멈춘 주민은 제자리에서 시야 방향을 돌린다. 정의로는 두리번거리지 않는다.
+        static void CheckLookAround()
+        {
+            var path = new[] { Vector2.zero, Vector2.right };
+            bool looked = false;
+            for (int seed = 0; seed < 10 && !looked; seed++)
+            {
+                var actor = new PatrolBrain(false, Vector2.zero, path, seed);
+                for (int frame = 0; frame < 200 && !looked; frame++)
+                {
+                    Vector2 position = actor.Position, facing = actor.Facing;
+                    actor.Tick(0.1f, false, 0, Vector2.right * 3, 12, .6f);
+                    looked = actor.Position == position && Vector2.Angle(facing, actor.Facing) > 1;
+                }
+            }
+            Require(looked, "look around while waiting");
+
+            var police = new PatrolBrain(true, Vector2.zero, path, 0);
+            for (int frame = 0; frame < 60; frame++)
+            {
+                Vector2 position = police.Position, facing = police.Facing;
+                police.Tick(0.1f, false, 0, Vector2.right * 3, NpcTuning.OfficerDecay, .5f);
+                Require(police.Position != position || police.Facing == facing, "officer keeps facing while paused");
+            }
+        }
+
         static void CheckLiveFeedback()
         {
             var root = new GameObject("NPC checks");
@@ -178,6 +200,14 @@ namespace MakingJam.NPC
             c.RaiseSuspicion(100);
             c.ForgetReport();
             Require(c.State == NpcState.Patrol && c.Suspicion == 0, "forget report after strike");
+            // 다른 목격자가 있으면 의심이 99에서 멈추고, 상한이 풀리면 바로 목격자가 된다.
+            var d = new PatrolBrain(false, Vector2.zero, null, 3) { SuspicionCap = NpcTuning.WitnessWaitCap };
+            for (int i = 0; i < 20; i++) Step(d, true, true);
+            Require(d.State == NpcState.Patrol && Mathf.Approximately(d.Suspicion, 99), "wait while another witness reports");
+            Require(!d.RaiseSuspicion(50) && d.Suspicion <= 99, "megaphone respects witness cap");
+            d.SuspicionCap = 100;
+            Step(d, true, true);
+            Require(d.State == NpcState.Witness, "witness after cap lifts");
         }
 
         static void CheckCrowd()
@@ -206,23 +236,8 @@ namespace MakingJam.NPC
             Require(actor.State == NpcState.Victim && !actor.IsWatching, "exclude victim");
         }
 
-        static void CheckChaseAndVisits()
+        static void CheckVisits()
         {
-            var police = new PatrolBrain(true, Vector2.zero, null, 0);
-            police.Chase(Vector2.right, 5, 1);
-            Step(police);
-            Require(police.Position.x > 0, "pursuit");
-            for (int i = 0; i < 3; i++) Step(police);
-            Require(police.State == NpcState.Searching, "search at last sighting");
-            police.Track(Vector2.up);
-            Require(police.State == NpcState.Chasing, "reacquire");
-            for (int i = 0; i < 55; i++) Step(police);
-            Require(police.State == NpcState.Patrol, "pursuit timeout");
-            police.Chase(Vector2.right, 5, 1);
-            police.Dispatch(Vector2.up);
-            police.Chase(Vector2.left, 5, 1);
-            Require(police.State == NpcState.Responding, "dispatch priority");
-
             var actor = new PatrolBrain(false, Vector2.zero, new[] { Vector2.zero }, 1);
             actor.SetVisits(new[] { Vector2.right, Vector2.up, Vector2.one });
             int visited = 0;
@@ -278,11 +293,20 @@ namespace MakingJam.NPC
         {
             var police = new PatrolBrain(true, Vector2.zero, null, 0) { InspectSpeed = 1, FoundTolerance = .4f };
             police.Inspect(Vector2.right * 2, 3);
-            for (int i = 0; i < 29; i++) Require(Step(police) == NpcSignal.None, "wait before inspecting");
-            Require(police.Position == Vector2.zero, "stand still while waiting");
+            // 먼저 증거 위까지 걸어간다. 도착 전에는 조사 중이 아니다.
+            for (int i = 0; i < 16; i++)
+            {
+                Require(Step(police) == NpcSignal.None, "walk before inspecting");
+                Require(!police.Examining || Vector2.Distance(police.Position, Vector2.right * 2) <= .4f, "examine only on evidence");
+            }
+            Require(police.Examining && police.Position.x > 1.5f, "standing on evidence");
+            // 증거 위에서 3초 조사한 뒤 한 번만 찾는다.
+            Vector2 spot = police.Position;
+            for (int i = 0; i < 29; i++) Require(Step(police) == NpcSignal.None, "examine before found");
+            Require(police.Position == spot, "stay on evidence while examining");
             int found = 0;
             for (int i = 0; i < 40; i++) if (Step(police) == NpcSignal.Found) found++;
-            Require(found == 1 && police.State == NpcState.Patrol, "evidence found once");
+            Require(found == 1 && police.State == NpcState.Patrol && !police.Examining, "evidence found once");
         }
 
         // 바나나: 감속 없이 일정 속도로 미끄러진 뒤 멈추고, 부딪힌 주민은 5초 기절한다.

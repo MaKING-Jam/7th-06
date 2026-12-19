@@ -45,11 +45,9 @@ namespace MakingJam.NPC
         // 미니게임 동안 주민과 정의로는 전부 멈춘다. 사고 시간도 흐르지 않는다.
         public bool Frozen { get; set; }
         public float Now { get; private set; }
-        public float GraceRemaining => Mathf.Max(0, graceUntil - Now);
 
         bool HasOfficer => officer && officer.IsOfficer && officer.isActiveAndEnabled;
         float actionGain;
-        float graceUntil;
         NpcIncident officerTarget;
         // Witnesses can reach the officer after a new installation has begun.
         internal sealed class Attempt { public bool Reported, Cleanup; public NpcQuest? Quest; }
@@ -204,7 +202,7 @@ namespace MakingJam.NPC
             bool wasObserved = OfficerObserving;
             ObserverCount = 0;
             OfficerObserving = false;
-            if (!Installing || attempt.Reported || Now < graceUntil) return;
+            if (!Installing || attempt.Reported) return;
             OfficerObserving = HasOfficer && officer.Brain.SeesPlayer && GainFor(officer) > 0;
             if (OfficerObserving)
             {
@@ -218,7 +216,7 @@ namespace MakingJam.NPC
         }
 
         float GainFor(NpcAgent actor) =>
-            Now < graceUntil ? 0 : actor.IsOfficer ? actionGain : actionGain * residentMultiplier;
+            actor.IsOfficer ? actionGain : actionGain * residentMultiplier;
 
         void TickIncidents()
         {
@@ -348,14 +346,19 @@ namespace MakingJam.NPC
         {
             Vector2 station = HasOfficer ? (Vector2)officer.transform.position : Vector2.zero;
             if (residents == null) return;
+            // 목격자는 한 번에 한 명만. 이미 신고하러 가는 주민이 있으면 나머지는 의심 99에서 멈춘다.
+            NpcAgent reporter = null;
+            foreach (var resident in residents)
+                if (Active(resident) && resident.Brain.IsWitness) { reporter = resident; break; }
             foreach (var resident in residents)
             {
                 if (!resident || !resident.isActiveAndEnabled || resident.IsOfficer) continue;
+                resident.Brain.SuspicionCap = reporter && reporter != resident ? NpcTuning.WitnessWaitCap : 100;
                 var before = resident.Brain.State;
                 if (!HasOfficer && before == NpcState.Witness) continue;
                 float remaining = hornUntil - (Now - dt);
                 bool hearing = remaining > 0 && listeners.Contains(resident) &&
-                    !resident.Brain.IsWitness && !resident.Brain.Incapacitated && Now >= graceUntil;
+                    !resident.Brain.IsWitness && !resident.Brain.Incapacitated;
                 var result = resident.Step(dt, player, GainFor(resident), station, holdDecay: hearing);
                 if (before != NpcState.Witness && resident.Brain.State == NpcState.Witness)
                 {
@@ -365,6 +368,7 @@ namespace MakingJam.NPC
                 }
                 else if (hearing && resident.Brain.RaiseSuspicion(hornRate * Mathf.Min(dt, remaining)))
                     resident.Witnessed = hornAttempt;
+                if (!reporter && resident.Brain.IsWitness) reporter = resident;
                 if (result == NpcSignal.Report) Notify(resident, resident.Witnessed);
                 else if (result == NpcSignal.Stopped) OnSlipStopped(resident);
             }
@@ -377,23 +381,18 @@ namespace MakingJam.NPC
             return false;
         }
 
-        [Header("Officer")]
-        [SerializeField] bool chaseEnabled = true;
-        [SerializeField, Min(0)] float chaseSeconds = 5;
-        [SerializeField, Min(0)] float searchSeconds = 1.5f;
         public event Action<string> AlertRaised;
 
-        // 한 사건에는 들킴이 한 번만 찍힌다. 들킨 직후 3초는 의심이 쌓이지 않고 달려가던 목격자는 잊는다.
+        // 한 사건에는 들킴이 한 번만 찍히고, 같은 사건으로 달려가던 목격자는 잊는다.
+        // 다른 주민의 의심은 그대로 두고, 진행 중이던 설치·치우기와 확성기 효과는 받는 쪽(Detected)과 여기서 끊는다.
         void Notify(NpcAgent source, Attempt incident)
         {
             if (incident == null || incident.Reported) return;
             incident.Reported = true;
-            graceUntil = Now + NpcTuning.StrikeGrace;
             if (residents != null)
                 foreach (var actor in residents)
                     if (Active(actor) && actor != source && actor.Witnessed == incident) actor.Brain.ForgetReport();
-            if (HasOfficer && player && chaseEnabled && !officer.Brain.Busy)
-                officer.Brain.Chase(player.position, chaseSeconds, searchSeconds);
+            StopHorn();
             Detected?.Invoke(source, incident.Quest);
             AlertRaised?.Invoke(source.IsOfficer ? "정의로에게 들켰습니다!" : "목격자가 정의로에게 신고했습니다!");
         }
@@ -401,7 +400,7 @@ namespace MakingJam.NPC
         // 증거 발견처럼 목격과 무관한 들킴.
         public void RegisterStrike(NpcAgent source, NpcQuest? quest, string message)
         {
-            graceUntil = Now + NpcTuning.StrikeGrace;
+            StopHorn();
             Detected?.Invoke(source, quest);
             AlertRaised?.Invoke(message);
         }

@@ -11,6 +11,8 @@ namespace MakingJam.NPC
         static readonly Color Gold = new Color(1f, .84f, .32f);
         static readonly Color Coral = new Color(1f, .36f, .33f);
         static readonly Color Blue = new Color(.26f, .72f, 1f);
+        // 미니맵 주민 점: 흰 점보다 눈에 덜 띄는 연회색
+        static readonly Color ResidentDot = new Color(.55f, .57f, .61f);
         const float Width = 960, Height = 540;
         static readonly string[] DeviceNames = { "바나나", "고양이", "사다리", "풍선" };
 
@@ -239,7 +241,7 @@ namespace MakingJam.NPC
             // 맵 그림을 못 찾았을 때만 분수대를 따로 그린다.
             if (!mapTexture) Block(new Vector2(-13.6f, -1.5f), new Vector2(2.6f, 1.3f));
             foreach (var actor in director.Residents)
-                if (actor && actor.isActiveAndEnabled && VisibleAtNight(actor.transform.position)) Dot(actor.transform.position, Color.white, 3);
+                if (actor && actor.isActiveAndEnabled && VisibleAtNight(actor.transform.position)) Dot(actor.transform.position, ResidentDot, 3);
             // 미션 아이콘: 고정 장치는 장치 그림(나무 위 고양이·사다리·풍선 노점), 바나나는 껍질.
             // 사고 중에는 깜빡이고, 증거 단계는 증거 그림, 쿨타임 중에는 회색으로 흐리게 보인다.
             var art = NpcArtLibrary.Load();

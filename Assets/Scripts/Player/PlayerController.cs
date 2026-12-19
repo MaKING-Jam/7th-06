@@ -12,6 +12,7 @@ namespace MakingJam.Player
         Vector2 direction;
         bool installing, inMinigame, gameLocked;
 
+        public KeyCode BananaKey { get; set; } = KeyCode.LeftShift;
         public bool CanAct => isActiveAndEnabled && !gameLocked && !installing && !inMinigame;
         public event Action<Vector2> BananaRequested;
         public event Action<PlayerInteractionTarget> InteractionRequested;
@@ -24,7 +25,7 @@ namespace MakingJam.Player
             direction = ReadDirection(Input.GetKey(KeyCode.A), Input.GetKey(KeyCode.D),
                 Input.GetKey(KeyCode.S), Input.GetKey(KeyCode.W));
 
-            if (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift))
+            if (Input.GetKeyDown(BananaKey) || (BananaKey == KeyCode.LeftShift && Input.GetKeyDown(KeyCode.RightShift)))
                 RequestBanana();
             else if (Input.GetKeyDown(KeyCode.Space))
                 RequestInteraction();

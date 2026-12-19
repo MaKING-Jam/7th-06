@@ -10,6 +10,19 @@ public class TrapInstall : MonoBehaviour
 
     [SerializeField] float gage_speed;
 
+    public System.Func<bool> Begin;
+    public System.Action<bool> Finish;
+    bool placing;
+
+    public void Cancel()
+    {
+        if (!placing) return;
+        placing = false;
+        gage = 0f;
+        trap.Slider.SetActive(false);
+        Finish?.Invoke(false);
+    }
+
     private float gage;
     private float gage_max = 1f;
 
@@ -25,15 +38,21 @@ public class TrapInstall : MonoBehaviour
 
     private void Update()
     {
-        if (trap.currentState != TrapController.state.Init) return;
-        if (!trap.isInteractable) return;
+        if (trap.currentState != TrapController.state.Init || !trap.isInteractable ||
+            Input.GetKeyDown(KeyCode.Escape))
+        {
+            Cancel();
+            return;
+        }
 
         if (Input.GetKeyDown(KeyCode.Space))
         {
+            if (Begin != null && !Begin()) return;
+            placing = true;
             trap.Slider.SetActive(true);
         }
 
-        else if (Input.GetKey(KeyCode.Space))
+        else if (placing && Input.GetKey(KeyCode.Space))
         {
             gage += Time.deltaTime * gage_speed / 100f;
 
@@ -44,11 +63,7 @@ public class TrapInstall : MonoBehaviour
 
         else if (Input.GetKeyUp(KeyCode.Space))
         {
-            gage = 0f;
-
-            trap.Slider.GetComponent<Slider>().value = gage;
-
-            trap.Slider.SetActive(false);
+            Cancel();
         }
     }
 
@@ -62,6 +77,8 @@ public class TrapInstall : MonoBehaviour
 
         gage = 0f;
 
+        placing = false;
         trap.CompleteState();
+        Finish?.Invoke(true);
     }
 }

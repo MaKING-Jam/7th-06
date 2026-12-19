@@ -16,6 +16,8 @@ namespace MakingJam.Items
         // NPC 담당 코드에서 발동 위치, 반경, 의심 증가량을 받는다.
         public event Action<Vector2, float, float> Used;
         public float CooldownRemaining => Mathf.Max(0f, readyAt - Time.time);
+        public KeyCode CallKey { get; set; } = KeyCode.E;
+        public float Cooldown { get => cooldownSeconds; set => cooldownSeconds = Mathf.Max(0, value); }
         float readyAt;
 
         void OnEnable() => game.RoundStarted += OnRoundStarted;
@@ -29,7 +31,7 @@ namespace MakingJam.Items
         // 같은 프레임에 설치나 구출이 시작되면 해당 행동을 우선한다.
         void LateUpdate()
         {
-            if (Input.GetKeyDown(KeyCode.E)) TryUse();
+            if (Input.GetKeyDown(CallKey)) TryUse();
         }
 
         public bool TryUse()

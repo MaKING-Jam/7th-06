@@ -21,14 +21,63 @@ namespace MakingJam.NPC
 
         readonly List<Vector2> seats = new List<Vector2>();
         NpcAgent[] regulars;
+        NpcAgent[] shopGuests;
+        int permanentCount;
+        float guestsLeaveAt;
+        float gatherAt;
+
+        internal void CreateShopGuests(NpcAgent prefab)
+        {
+            shopGuests = new NpcAgent[4];
+            for (int i = 0; i < shopGuests.Length; i++)
+            {
+                var guest = Instantiate(prefab, Door(i), Quaternion.identity);
+                guest.gameObject.SetActive(false);
+                shopGuests[i] = guest;
+            }
+        }
+
+        static Vector2 Door(int i) => new Vector2(-4.5f + i * 3, 3.45f);
+
+        void InviteGuests()
+        {
+            if (shopGuests == null || Mathf.Abs(destination.x) > 6) return;
+            permanentCount = residents.Length;
+            Array.Resize(ref residents, permanentCount + shopGuests.Length);
+            for (int i = 0; i < shopGuests.Length; i++)
+            {
+                var guest = shopGuests[i];
+                guest.transform.position = Door(i);
+                guest.SetRoute(Door(i));
+                guest.StopApplause();
+                guest.gameObject.SetActive(true);
+                residents[permanentCount + i] = guest;
+                if (TryReserve(destination, guest.Walls, out var seat)) guest.Brain.Gather(seat, destination);
+            }
+        }
+
+        void DismissGuests()
+        {
+            guestsLeaveAt = 0;
+            if (permanentCount == 0) return;
+            foreach (var guest in shopGuests) guest.gameObject.SetActive(false);
+            Array.Resize(ref residents, permanentCount);
+            permanentCount = 0;
+        }
+
         float callTimer, triggerRadius;
         Vector2 trap;
 
-        public void SetAfternoonExtras(params NpcAgent[] extras) => afternoonExtras = extras;
+        public void SetAfternoonExtras(params NpcAgent[] extras)
+        {
+            afternoonExtras = extras;
+            if (started && UsesPlayerMap) ConfigureResidents(extras, 6);
+        }
 
         // Keep regular residents on quest routes for all three rounds.
         public void SetAfternoon(bool enabled)
         {
+            DismissGuests();
             if (regulars == null) regulars = residents ?? Array.Empty<NpcAgent>();
             var active = new List<NpcAgent>(regulars);
             if (afternoonExtras != null)
@@ -110,6 +159,7 @@ namespace MakingJam.NPC
                 {
                     float arc = i * 2 * Mathf.PI / slots;
                     seat = center + new Vector2(Mathf.Cos(arc), Mathf.Sin(arc)) * (0.4f + 0.65f * ring);
+                    if (UsesPlayerMap && (Mathf.Abs(seat.x) > 17.35f || Mathf.Abs(seat.y) > 3.7f)) continue;
                     if (seats.Contains(seat)) continue;
                     if (walls.value != 0 && (Physics2D.OverlapCircle(seat, 0.30f, walls) ||
                         Physics2D.Linecast(center, seat, walls))) continue;
@@ -144,6 +194,12 @@ namespace MakingJam.NPC
 
         void TickItems(float dt)
         {
+            if (!IncidentActive && guestsLeaveAt > 0 && Time.time >= guestsLeaveAt) DismissGuests();
+            if (IncidentActive && Time.time >= gatherAt)
+            {
+                gatherAt = Time.time + .5f;
+                Gather(destination, crowdRadius, destination, 0);
+            }
             if (callTimer > 0 && (callTimer -= dt) <= 0) ReleaseCrowd(false);
             if (residents == null) return;
             if (!TrapArmed || IncidentActive || !HasOfficer) return;
@@ -151,7 +207,8 @@ namespace MakingJam.NPC
             float best = triggerRadius * triggerRadius;
             foreach (var actor in residents)
             {
-                if (!Active(actor) || actor.Brain.State != NpcState.Patrol) continue;
+                if (!Active(actor) || actor.Brain.IsWitness || actor.Brain.State == NpcState.Victim ||
+                    (permanentCount != 0 && Array.IndexOf(shopGuests, actor) >= 0)) continue;
                 float distance = ((Vector2)actor.transform.position - trap).sqrMagnitude;
                 if (distance > best) continue;
                 best = distance;

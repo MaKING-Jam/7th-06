@@ -18,6 +18,12 @@ public class MinigameCat : MonoBehaviour, MiniGame
 
     private float remainingTime;
 
+    public event System.Action<bool> Finished;
+    public void Cancel()
+    {
+        isGameActive = false;
+        Slider.SetActive(false);
+    }
     private bool isGameActive;
 
     private void Start()
@@ -80,5 +86,6 @@ public class MinigameCat : MonoBehaviour, MiniGame
         }
 
         Slider.SetActive(false);
+        Finished?.Invoke(isSuccess);
     }
 }

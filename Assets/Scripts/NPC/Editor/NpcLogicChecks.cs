@@ -10,8 +10,24 @@ namespace MakingJam.NPC
         public static void Run()
         {
             CheckPatrol();
+            CheckMapPatrol();
+            int assigned = 0;
+            for (int stop = 0; stop < 3; stop++)
+                for (int slot = 0; slot < 2; slot++)
+                    assigned |= 1 << NpcDirector.VisitorIndex(stop, slot, 6);
+            Require(assigned == 63, "three distinct pairs of regular visitors");
             CheckWitness();
             CheckOfficer();
+            var investigator = new PatrolBrain(true, Vector2.zero, null, 3);
+            investigator.Investigate(1.5f);
+            Require(investigator.State == NpcState.Searching, "investigation");
+            for (int i = 0; i < 16; i++) Step(investigator);
+            Require(investigator.State == NpcState.Patrol, "resume after investigation");
+            var visitor = new PatrolBrain(false, Vector2.zero, new[] { Vector2.left * 12 }, 5);
+            visitor.SetVisits(new[] { Vector2.right });
+            visitor.PrioritizeVisit(0);
+            for (int i = 0; i < 10; i++) Step(visitor);
+            Require(visitor.Position.x > .9f, "prioritize armed quest");
             CheckCrowd();
             CheckChaseAndVisits();
             Debug.Log("NPC patrol, vision, report and dispatch checks passed.");
@@ -26,6 +42,33 @@ namespace MakingJam.NPC
         {
             return actor.Tick(0.1f, visible, installing, Vector2.right * 3,
                 1, 4, actor.Officer ? 250 : 100, 12, 0);
+        }
+
+        static void CheckMapPatrol()
+        {
+            for (int i = 0; i <= 9; i++)
+            {
+                bool police = i == 9;
+                var path = NpcDirector.MapPatrol(i, police);
+                var actor = new PatrolBrain(police, Vector2.zero, path, i);
+                int zones = 0;
+                bool left = false, right = false;
+                for (int tick = 0; tick < 1200; tick++)
+                {
+                    Step(actor);
+                    Vector2 p = actor.Position;
+                    Require(Math.Abs(p.x) < 17.4f && Math.Abs(p.y) < 3.8f, "map boundary");
+                    if (tick < 180) continue; // Ignore the initial trip from the centre.
+                    zones |= p.x < -6 ? 1 : p.x > 6 ? 4 : 2;
+                    left |= p.x < -14;
+                    right |= p.x > 14;
+                }
+                if (i == 0) Require(left, "park patrol");
+                if (i == 1) Require(right, "construction patrol");
+                if (i == 2) Require(zones == 2, "shops patrol");
+                if (i == 5 || police) Require(left && right && zones == 7, "cross-map patrol");
+                if (i >= 3) Require((zones & (zones - 1)) != 0, "cross-zone patrol");
+            }
         }
 
         static void CheckPatrol()

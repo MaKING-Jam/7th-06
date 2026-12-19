@@ -6,6 +6,59 @@ namespace MakingJam.NPC
     // Attach one director to the scene. The game owns strike count and quest resolution.
     public sealed partial class NpcDirector : MonoBehaviour
     {
+        public enum PatrolLayout { Auto, PlayerMap, Custom }
+        [Tooltip("Auto uses the three-zone map with CameraFollow. Custom keeps authored waypoints.")]
+        [SerializeField] PatrolLayout patrolLayout = PatrolLayout.Auto;
+        internal bool UsesPlayerMap => patrolLayout == PatrolLayout.PlayerMap ||
+            (patrolLayout == PatrolLayout.Auto && Camera.main &&
+             Camera.main.TryGetComponent<MakingJam.Player.CameraFollow>(out _));
+
+        // PlayerTest has three 12-unit zones. Keep paths inside the boundary colliders.
+        public static Vector2[] MapPatrol(int index, bool police = false)
+        {
+            if (police) return new[] { new Vector2(0, 3), new Vector2(16, 2),
+                new Vector2(0, -3), new Vector2(-16, -2) };
+
+            // Match the stop order (cat, ladder, balloon). Others cross zone boundaries.
+            switch (index % 9)
+            {
+                case 0: return Loop(-16, -8, 2.8f);
+                case 1: return Loop(16, 8, -2.8f);
+                case 2: return Loop(4, -4, 2.4f);
+                case 3: return Loop(-9, 2, -1.8f);
+                case 4: return Loop(9, -2, 1.6f);
+                case 5: return Loop(-1, 15, -2.6f, -15);
+                case 6: return Loop(-13, -4, -1.3f);
+                case 7: return Loop(13, 4, 1.3f);
+                default: return Loop(2, -8, -2.2f, 8);
+            }
+        }
+
+        static Vector2[] Loop(float start, float turn, float y, float? end = null)
+        {
+            return new[] { new Vector2(start, y), new Vector2(turn, y * .5f),
+                new Vector2(turn, -y), new Vector2(end ?? start, -y * .7f) };
+        }
+
+        void ConfigurePatrols()
+        {
+            if (UsesPlayerMap)
+            {
+                if (officer) officer.SetRoute(MapPatrol(0, true));
+                ConfigureResidents(regulars ?? residents, 0);
+                ConfigureResidents(afternoonExtras, 6);
+            }
+            ApplyVisits();
+        }
+
+        static void ConfigureResidents(NpcAgent[] actors, int offset)
+        {
+            if (actors == null) return;
+            for (int i = 0; i < actors.Length; i++)
+                if (actors[i] && !actors[i].IsOfficer)
+                    actors[i].SetRoute(MapPatrol(offset + i));
+        }
+
         [SerializeField] Transform player;
         [SerializeField] NpcAgent officer;
         [SerializeField] NpcAgent[] residents;
@@ -17,6 +70,7 @@ namespace MakingJam.NPC
         public bool IncidentActive { get; private set; }
         public bool Installing { get; private set; }
         public NpcAgent Officer => officer;
+        public System.Collections.Generic.IReadOnlyList<NpcAgent> Residents => residents ?? Array.Empty<NpcAgent>();
         public Transform Player { get => player; set => player = value; }
 
         bool HasOfficer => officer && officer.IsOfficer && officer.isActiveAndEnabled;
@@ -38,7 +92,7 @@ namespace MakingJam.NPC
             TrapArmed = false;
             if (officer && officer.IsOfficer) officer.Brain?.ResetObservation();
             if (residents == null) return;
-            if (started) ApplyVisits();
+            if (started) ConfigurePatrols();
             foreach (var resident in residents)
             {
                 if (!resident) continue;
@@ -74,11 +128,14 @@ namespace MakingJam.NPC
             if (victim && (!Active(victim) || victim.Brain.IsWitness ||
                 residents == null || Array.IndexOf(residents, victim) < 0)) return false;
             if (callTimer > 0) ReleaseCrowd(false);
+            DismissGuests();
             Victim = victim;
             if (victim) victim.Brain.Fall();
             destination = position;
             pending = dispatchDelay;
             IncidentActive = true;
+            InviteGuests();
+            gatherAt = Time.time + .5f;
             Gather(position, crowdRadius, position, 0);
             return true;
         }
@@ -93,6 +150,7 @@ namespace MakingJam.NPC
                 foreach (var actor in residents)
                     if (Active(actor) && actor.Brain.IsWatching) actor.Applaud();
             IncidentActive = false;
+            if (permanentCount != 0) guestsLeaveAt = Time.time + 1.5f;
             ReleaseCrowd(rescued && impressive);
             if (officer && officer.Brain != null) officer.Brain.ResumePatrol();
             UpdateCount();

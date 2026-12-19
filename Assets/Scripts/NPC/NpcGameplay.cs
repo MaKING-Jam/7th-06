@@ -21,7 +21,10 @@ namespace MakingJam.NPC
         [SerializeField, Min(0.1f)] float bonusRange = 4;
         [SerializeField, Min(1)] float maxBananaMultiplier = 1.5f;
         [SerializeField, Range(0, 1)] float personalSpace = 0.55f;
-        NpcQuest? pendingQuest, previousQuest;
+        NpcQuest? pendingQuest;
+        readonly int[] uses = new int[4];
+        public float LastRepeatFactor { get; private set; } = 1;
+        public int UsesThisRound(NpcQuest quest) => uses[(int)quest];
         bool started;
         public float SetupSuspicionMultiplier => multiplier;
         public float LastSetupBonus { get; private set; } = 1;
@@ -39,7 +42,7 @@ namespace MakingJam.NPC
         {
             if (!isActiveAndEnabled || Installing) return false;
             pendingQuest = quest;
-            SetInstalling(true, previousQuest == quest ? repeatSuspicion : 1);
+            SetInstalling(true, 1 + (repeatSuspicion - 1) * UsesThisRound(quest));
             return true;
         }
 
@@ -56,7 +59,7 @@ namespace MakingJam.NPC
         {
             if (!pendingQuest.HasValue || !Installing) return 1;
             var quest = pendingQuest.Value;
-            previousQuest = quest;
+            LastRepeatFactor = 1f / (1 + 0.25f * uses[(int)quest]++);
             LastSetupBonus = quest == NpcQuest.Banana ? BananaMultiplier(position) : 1;
             SetInstalling(false);
             SetupCompleted?.Invoke(quest, LastSetupBonus);
@@ -65,7 +68,9 @@ namespace MakingJam.NPC
 
         void ResetQuestHistory()
         {
-            pendingQuest = previousQuest = null;
+            pendingQuest = null;
+            Array.Clear(uses, 0, uses.Length);
+            LastRepeatFactor = 1;
             LastSetupBonus = 1;
         }
 
@@ -87,40 +92,51 @@ namespace MakingJam.NPC
                 if (Active(actor) && !actors.Contains(actor)) actors.Add(actor);
             int count = fixedQuestStops?.Length ?? 0;
             if (count == 0 && visitors.Length == 0) return;
-            visitors = new NpcAgent[count];
-            inside = new bool[count];
+            visitors = new NpcAgent[count * 2];
+            inside = new bool[visitors.Length];
             var visits = new List<Vector2>[actors.Count];
             for (int j = 0; j < actors.Count; j++) visits[j] = new List<Vector2>();
             for (int i = 0; i < count; i++)
             {
                 if (!fixedQuestStops[i]) continue;
                 Vector2 point = fixedQuestStops[i].position;
-                for (int k = 0; k < actors.Count; k++)
+                int assigned = 0;
+                for (int k = 0; k < actors.Count && assigned < 2; k++)
                 {
-                    int j = (i + k) % actors.Count;
+                    int j = VisitorIndex(i, k, actors.Count);
                     var walls = actors[j].Walls;
                     if (walls.value != 0 && Physics2D.OverlapCircle(point, 0.33f, walls)) continue;
-                    visitors[i] = actors[j];
+                    visitors[2 * i + assigned++] = actors[j];
                     visits[j].Add(point);
-                    break;
                 }
-                if (!visitors[i]) Debug.LogWarning("No available resident or walkable stop: " + fixedQuestStops[i].name, this);
+                if (assigned < 2) Debug.LogWarning("Missing patrol partner: " + fixedQuestStops[i].name, this);
             }
             for (int j = 0; j < actors.Count; j++) actors[j].Brain.SetVisits(visits[j].ToArray());
         }
+
+        // Pair a local walker with a crossing walker. Try remaining actors if a route is blocked.
+        public static int VisitorIndex(int stop, int attemptIndex, int count)
+        {
+            int stride = (count + 1) / 2;
+            return (stop + (attemptIndex % 2) * stride + attemptIndex / 2) % count;
+        }
+
+        public bool IsVisitor(int stop, NpcAgent actor) =>
+            actor && stop >= 0 && stop < visitors.Length / 2 &&
+            (visitors[stop * 2] == actor || visitors[stop * 2 + 1] == actor);
 
         void CheckVisits()
         {
             for (int i = 0; i < visitors.Length; i++)
             {
-                if (!fixedQuestStops[i]) continue;
+                int stop = i / 2;
                 var actor = visitors[i];
-                if (!Active(actor)) continue;
-                bool near = actor.Brain.State == NpcState.Patrol &&
-                    Vector2.Distance(actor.Brain.Position, fixedQuestStops[i].position) <= 0.3f;
+                bool near = fixedQuestStops[stop] && Active(actor) &&
+                    actor.Brain.State == NpcState.Patrol &&
+                    Vector2.Distance(actor.Brain.Position, fixedQuestStops[stop].position) <= 0.45f;
                 bool entered = near && !inside[i];
                 inside[i] = near;
-                if (entered) QuestStopReached?.Invoke(i, actor);
+                if (entered) QuestStopReached?.Invoke(stop, actor);
             }
         }
 

@@ -11,6 +11,11 @@ namespace MakingJam.NPC
         {
             CheckPatrol();
             CheckMapPatrol();
+            int assigned = 0;
+            for (int stop = 0; stop < 3; stop++)
+                for (int slot = 0; slot < 2; slot++)
+                    assigned |= 1 << NpcDirector.VisitorIndex(stop, slot, 6);
+            Require(assigned == 63, "three distinct pairs of regular visitors");
             CheckWitness();
             CheckOfficer();
             CheckCrowd();

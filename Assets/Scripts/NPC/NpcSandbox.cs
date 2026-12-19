@@ -43,11 +43,25 @@ namespace MakingJam.NPC
             }
             director.SetAfternoonExtras(extras);
             director.SetAfternoon(false);
-            for (int i = 0; i < stops.Length; i++)
+            for (int i = 0; !integrated && i < stops.Length; i++)
             {
                 stops[i] = new GameObject(((NpcQuest)(i+1)).ToString()).transform;
                 stops[i].position = wide ? new Vector2(i == 0 ? -12 : i == 1 ? 12 : 3, 0)
                     : new Vector2((i-1)*4 + 0.8f, 1);
+            }
+            if (integrated)
+            {
+                var traps = FindObjectsByType<TrapController>(FindObjectsSortMode.None);
+                foreach (var trap in traps)
+                {
+                    if (trap.gameObject.scene != gameObject.scene) continue;
+                    float x = trap.transform.position.x;
+                    int index = x < -6 ? 0 : x > 6 ? 1 : 2;
+                    if (stops[index]) continue;
+                    stops[index] = trap.transform;
+                    trap.TryCatchResident = actor => director.IsVisitor(index, actor) &&
+                        director.BeginIncident(trap.transform.position, actor);
+                }
             }
             director.SetQuestStops(stops);
             director.QuestStopReached += (index, actor) => visits |= 1 << index;

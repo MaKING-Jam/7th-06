@@ -4,7 +4,7 @@ using UnityEngine;
 namespace MakingJam.NPC
 {
     // Attach one director to the scene. The game owns strike count and quest resolution.
-    public sealed class NpcDirector : MonoBehaviour
+    public sealed partial class NpcDirector : MonoBehaviour
     {
         [SerializeField] Transform player;
         [SerializeField] NpcAgent officer;
@@ -12,6 +12,7 @@ namespace MakingJam.NPC
         [SerializeField, Min(0)] float dispatchDelay = 6f;
 
         public event Action<NpcAgent> Detected;
+        public event Action<bool> InstallationChanged;
         public event Action<Vector2> OfficerArrived;
         public bool IncidentActive { get; private set; }
         public bool Installing { get; private set; }
@@ -32,9 +33,12 @@ namespace MakingJam.NPC
             SetInstalling(false);
             player = target;
             officer = police;
-            residents = citizens;
+            regulars = residents = citizens;
+            ResetQuestHistory();
+            TrapArmed = false;
             if (officer && officer.IsOfficer) officer.Brain?.ResetObservation();
             if (residents == null) return;
+            if (started) ApplyVisits();
             foreach (var resident in residents)
             {
                 if (!resident) continue;
@@ -45,7 +49,9 @@ namespace MakingJam.NPC
 
         public void SetInstalling(bool active, float suspicionMultiplier = 1)
         {
-            if (active && !Installing)
+            if (active && !isActiveAndEnabled) return;
+            bool changed = Installing != active;
+            if (active && changed)
             {
                 attempt = new Attempt();
                 if (HasOfficer) officer.Brain?.BeginAction();
@@ -53,38 +59,61 @@ namespace MakingJam.NPC
                     foreach (var resident in residents)
                         if (resident) resident.Brain?.BeginAction();
             }
+            if (!active) pendingQuest = null;
             Installing = active;
             multiplier = Mathf.Max(0, suspicionMultiplier);
+            if (changed) InstallationChanged?.Invoke(active);
         }
 
         // Only one rescue can be active. Return false rather than overwrite its location.
-        public bool BeginIncident(Vector2 position)
+        public bool BeginIncident(Vector2 position) => BeginIncident(position, null);
+
+        public bool BeginIncident(Vector2 position, NpcAgent victim)
         {
-            if (IncidentActive || !HasOfficer) return false;
+            if (!isActiveAndEnabled || IncidentActive || !HasOfficer) return false;
+            if (victim && (!Active(victim) || victim.Brain.IsWitness ||
+                residents == null || Array.IndexOf(residents, victim) < 0)) return false;
+            if (callTimer > 0) ReleaseCrowd(false);
+            Victim = victim;
+            if (victim) victim.Brain.Fall();
             destination = position;
             pending = dispatchDelay;
             IncidentActive = true;
+            Gather(position, crowdRadius, position, 0);
             return true;
         }
 
-        public void EndIncident()
+        public void EndIncident() => EndIncident(false);
+
+        public void EndIncident(bool impressive) => ResolveIncident(impressive, impressive);
+
+        public void ResolveIncident(bool rescued, bool impressive = false)
         {
+            if (IncidentActive && rescued && residents != null)
+                foreach (var actor in residents)
+                    if (Active(actor) && actor.Brain.IsWatching) actor.Applaud();
             IncidentActive = false;
+            ReleaseCrowd(rescued && impressive);
             if (officer && officer.Brain != null) officer.Brain.ResumePatrol();
+            UpdateCount();
         }
 
         void LateUpdate()
         {
             if (Time.deltaTime <= 0) return;
             float dt = Time.deltaTime;
+            TickItems(dt);
             if (HasOfficer) StepOfficer(dt);
             else if (IncidentActive) EndIncident();
             StepResidents(dt);
+            CheckVisits();
+            SeparateResidents(dt);
+            UpdateCount();
         }
 
         void StepOfficer(float dt)
         {
-            if (IncidentActive && officer.Brain.State == NpcState.Patrol)
+            if (IncidentActive && (officer.Brain.State == NpcState.Patrol || officer.Brain.Pursuing))
             {
                 pending -= dt;
                 if (pending <= 0) officer.Brain.Dispatch(destination);
@@ -116,7 +145,10 @@ namespace MakingJam.NPC
         {
             if (incident == null || incident.Reported) return;
             incident.Reported = true;
+            if (HasOfficer && player && chaseEnabled)
+                officer.Brain.Chase(player.position, chaseSeconds, searchSeconds);
             Detected?.Invoke(source);
+            AlertRaised?.Invoke(source.IsOfficer ? "정의로에게 들켰습니다!" : "목격자가 신고했습니다!");
         }
     }
 }

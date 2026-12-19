@@ -105,8 +105,20 @@ public class MinigameBanana : MiniGame
         }
 
         Debug.Log(result);
-        Finish(result);
 
         Panel.SetActive(false);
+
+        StartCoroutine(ShowResult());
+    }
+
+    IEnumerator ShowResult()
+    {
+        ShowCutScene(result);
+
+        yield return new WaitForSeconds(1.5f);
+
+        HideCutScene();
+
+        Finish(result);
     }
 }

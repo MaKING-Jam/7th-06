@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -8,14 +9,17 @@ public class MinigameCat : MiniGame
 
     [SerializeField] Slider Timer;
 
+    [SerializeField] Slider Progress;
+
     const int Target = 14;
     const int Partial = 9;
     const float PerfectSeconds = 2.6f;
-    private Slider progress;
     private int presses;
     private int startFrame;
     private float remainingTime;
     private bool isGameActive;
+
+    private string result;
 
     public override void Cancel()
     {
@@ -39,12 +43,12 @@ public class MinigameCat : MiniGame
             return;
         }
 
+        Timer.value = remainingTime / time_limit;
+
         if (!Input.GetKeyDown(KeyCode.Space)) return;
         presses++;
-        progress.normalizedValue = (float)presses / Target;
+        Progress.normalizedValue = (float)presses / Target;
         if (presses >= Target) EndGame();
-
-        Timer.value = remainingTime / time_limit;
     }
 
     public override void StartGame()
@@ -54,8 +58,7 @@ public class MinigameCat : MiniGame
         startFrame = Time.frameCount;
         isGameActive = true;
         Slider.SetActive(true);
-        progress = Slider.GetComponentsInChildren<Slider>(true)[1];
-        progress.normalizedValue = 0f;
+        Progress.normalizedValue = 0f;
     }
 
     public void EndGame()
@@ -65,6 +68,19 @@ public class MinigameCat : MiniGame
         float elapsed = time_limit - remainingTime;
         bool perfect = presses >= Target &&
             (elapsed <= PerfectSeconds || Mathf.Approximately(elapsed, PerfectSeconds));
-        Finish(perfect ? "Perfect" : presses >= Partial ? "Good" : "Miss");
+
+        result = perfect ? "Perfect" : presses >= Partial ? "Good" : "Miss";
+        StartCoroutine(ShowResult());
+    }
+
+    IEnumerator ShowResult()
+    {
+        ShowCutScene(result);
+
+        yield return new WaitForSeconds(1.5f);
+
+        HideCutScene();
+
+        Finish(result);
     }
 }

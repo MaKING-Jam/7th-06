@@ -23,13 +23,6 @@ namespace MakingJam.NPC
     // Attach one director to the scene. The game owns strike count and quest resolution.
     public sealed partial class NpcDirector : MonoBehaviour
     {
-        public enum PatrolLayout { Auto, PlayerMap, Custom }
-        [Tooltip("Auto uses the town map with CameraFollow. Custom keeps authored waypoints.")]
-        [SerializeField] PatrolLayout patrolLayout = PatrolLayout.Auto;
-        internal bool UsesPlayerMap => patrolLayout == PatrolLayout.PlayerMap ||
-            (patrolLayout == PatrolLayout.Auto && Camera.main &&
-             Camera.main.TryGetComponent<MakingJam.Player.CameraFollow>(out _));
-
         [SerializeField] Transform player;
         [SerializeField] NpcAgent officer;
         [SerializeField] NpcAgent[] residents;

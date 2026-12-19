@@ -62,7 +62,6 @@ namespace MakingJam.NPC
             {
                 game = panel.game;
                 megaphone = panel.megaphone;
-                panel.NpcLinked = true;
             }
             if (!game) game = FindFirstObjectByType<GameManager>();
             if (!megaphone) megaphone = FindFirstObjectByType<Megaphone>();

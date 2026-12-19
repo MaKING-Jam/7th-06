@@ -702,7 +702,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   callDuration: 4
   afternoonExtras: []
-  patrolLayout: 0
   player: {fileID: 1160594462}
   officer: {fileID: 0}
   residents: []

@@ -89,7 +89,7 @@ namespace MakingJam.NPC
         public void SetAfternoonExtras(params NpcAgent[] extras)
         {
             afternoonExtras = extras;
-            if (started && UsesPlayerMap) ConfigureResidents(extras, 16);
+            if (started) ConfigureResidents(extras, 16);
         }
 
         // 낮에는 10명이 맵 위쪽에서 새로 들어오고 밤에는 다시 빠진다.

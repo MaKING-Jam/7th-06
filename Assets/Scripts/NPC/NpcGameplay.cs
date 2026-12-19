@@ -240,12 +240,9 @@ namespace MakingJam.NPC
 
         void ConfigurePatrols()
         {
-            if (UsesPlayerMap)
-            {
-                if (officer) officer.SetRoute(MapPatrol(0, true));
-                ConfigureResidents(regulars ?? residents, 0);
-                ConfigureResidents(afternoonExtras, 16);
-            }
+            if (officer) officer.SetRoute(MapPatrol(0, true));
+            ConfigureResidents(regulars ?? residents, 0);
+            ConfigureResidents(afternoonExtras, 16);
             ApplyVisits();
         }
 

@@ -10,6 +10,8 @@ namespace MakingJam.NPC
     [RequireComponent(typeof(NpcDirector))]
     public sealed partial class NpcTeamBridge : MonoBehaviour
     {
+        [SerializeField] ClapScore clap;
+
         [SerializeField] GameManager game;
         [SerializeField] PlayerController player;
         [SerializeField] Megaphone megaphone;
@@ -62,9 +64,11 @@ namespace MakingJam.NPC
             {
                 game = panel.game;
                 megaphone = panel.megaphone;
+                clap = panel.clap;
             }
             if (!game) game = FindFirstObjectByType<GameManager>();
             if (!megaphone) megaphone = FindFirstObjectByType<Megaphone>();
+            if (!clap) clap = FindFirstObjectByType<ClapScore>();
             if (!game || !megaphone) { Debug.LogError("NPC requires GameManager and Megaphone", this); return; }
             if (!player.GetComponent<MakingJam.Art.PlayerArt>()) player.gameObject.AddComponent<MakingJam.Art.PlayerArt>();
             player.BananaKey = KeyCode.E;
@@ -82,7 +86,7 @@ namespace MakingJam.NPC
                 install.Finish = ok => FinishPlacement(quest, trap.transform.position, ok);
                 trap.TryCatchResident = actor => TryCatch(index, actor);
                 solve.CanStart = () => StartRescue(quest);
-                solve.Finished = ok => Finish(quest, ok!="Miss" ? Outcome.Player : Outcome.Miss);
+                solve.Finished = (id, ok) => Finish(quest, ok!="Miss" ? Outcome.Player : Outcome.Miss);
             }
             director.QuestStopReached += OnVisit;
             director.TrapTriggered += OnBananaHit;
@@ -338,6 +342,7 @@ namespace MakingJam.NPC
                 result == Outcome.Player ? $"구출 성공! 관객 {audience}명 · 박수 ×{factor:0.##}" :
                 $"아슬아슬 구출 · 관객 {audience}명");
             RescueEnded?.Invoke(quest, result, audience, factor);
+            clap.CalculateScore(audience, factor);
         }
 
         void EndMinigame()

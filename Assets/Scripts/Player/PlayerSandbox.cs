@@ -10,6 +10,8 @@ namespace MakingJam.Player
         public PlayerController player;
         public GameManager game;
         public Megaphone megaphone;
+
+        public ClapScore clap;
         public LineRenderer callRange;
         float hideCallAt;
         Font font;

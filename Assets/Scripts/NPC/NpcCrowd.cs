@@ -24,7 +24,11 @@ namespace MakingJam.NPC
         float callTimer, triggerRadius;
         Vector2 trap;
 
-        public void SetAfternoonExtras(params NpcAgent[] extras) => afternoonExtras = extras;
+        public void SetAfternoonExtras(params NpcAgent[] extras)
+        {
+            afternoonExtras = extras;
+            if (started && UsesPlayerMap) ConfigureResidents(extras, 6);
+        }
 
         // Keep regular residents on quest routes for all three rounds.
         public void SetAfternoon(bool enabled)

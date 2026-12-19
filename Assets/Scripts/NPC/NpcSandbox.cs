@@ -11,6 +11,7 @@ namespace MakingJam.NPC
         NpcDirector director;
         Vector2 accident;
         int strikes, visits;
+        bool wide, integrated;
         float alertUntil;
         string alert;
         readonly Transform[] stops = new Transform[3];
@@ -19,14 +20,17 @@ namespace MakingJam.NPC
         void Start()
         {
             director = GetComponent<NpcDirector>();
-            var police = Spawn(officerPrefab, new Vector2(-4, 3), new Vector2(4, 3),
+            wide = director.UsesPlayerMap;
+            integrated = dummy && dummy.TryGetComponent<MakingJam.Player.PlayerController>(out _);
+            var police = wide ? Spawn(officerPrefab, NpcDirector.MapPatrol(0, true)) : Spawn(officerPrefab, new Vector2(-4, 3), new Vector2(4, 3),
                 new Vector2(4, -3), new Vector2(-4, -3));
             var citizens = new NpcAgent[6];
             for (int i = 0; i < citizens.Length; i++)
             {
                 float x = (i % 3 - 1) * 4;
                 float y = i < 3 ? 2 : -2;
-                citizens[i] = Spawn(residentPrefab, new Vector2(x, y), new Vector2(x, 0),
+                citizens[i] = wide ? Spawn(residentPrefab, NpcDirector.MapPatrol(i)) :
+                    Spawn(residentPrefab, new Vector2(x, y), new Vector2(x, 0),
                     new Vector2(x + 1.6f, 0), new Vector2(x + 1.6f, y));
             }
             director.Bind(dummy, police, citizens);
@@ -34,14 +38,16 @@ namespace MakingJam.NPC
             for (int i = 0; i < extras.Length; i++)
             {
                 float x = (i - 1) * 4;
-                extras[i] = Spawn(residentPrefab, new Vector2(x, 1), new Vector2(x + 1, -1));
+                extras[i] = wide ? Spawn(residentPrefab, NpcDirector.MapPatrol(i + 6)) :
+                    Spawn(residentPrefab, new Vector2(x, 1), new Vector2(x + 1, -1));
             }
             director.SetAfternoonExtras(extras);
             director.SetAfternoon(false);
             for (int i = 0; i < stops.Length; i++)
             {
                 stops[i] = new GameObject(((NpcQuest)(i+1)).ToString()).transform;
-                stops[i].position = new Vector2((i-1)*4 + 0.8f, 1);
+                stops[i].position = wide ? new Vector2(i == 0 ? -12 : i == 1 ? 12 : 3, 0)
+                    : new Vector2((i-1)*4 + 0.8f, 1);
             }
             director.SetQuestStops(stops);
             director.QuestStopReached += (index, actor) => visits |= 1 << index;
@@ -72,10 +78,11 @@ namespace MakingJam.NPC
 
         void Update()
         {
-            if (Time.timeScale <= 0) return;
+            if (integrated || Time.timeScale <= 0) return;
             var v = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             Vector2 p = (Vector2)dummy.position + v.normalized * (3f * Time.deltaTime);
-            dummy.position = new Vector2(Mathf.Clamp(p.x, -6, 6), Mathf.Clamp(p.y, -4, 3.5f));
+            float limit = wide ? 17 : 6;
+            dummy.position = new Vector2(Mathf.Clamp(p.x, -limit, limit), Mathf.Clamp(p.y, wide ? -3.5f : -4, 3.5f));
             if (Input.GetKeyDown(KeyCode.Space)) director.BeginSetup(NpcQuest.Banana);
             if (Input.GetKeyUp(KeyCode.Space)) director.CompleteSetup(dummy.position);
             if (Input.GetKeyDown(KeyCode.Escape)) director.CancelSetup();
@@ -110,7 +117,7 @@ namespace MakingJam.NPC
 
         void OnGUI()
         {
-            if (!director || !director.Officer || Screen.height == 0) return;
+            if (integrated || !director || !director.Officer || Screen.height == 0) return;
             if (text == null)
             {
                 font = Font.CreateDynamicFontFromOSFont(

@@ -29,6 +29,7 @@ namespace MakingJam.NPC
 
         void Awake()
         {
+            if (Brain != null) return; // Route set before an inactive resident first wakes.
             var points = new System.Collections.Generic.List<Vector2>();
             if (waypoints != null)
                 foreach (var point in waypoints)

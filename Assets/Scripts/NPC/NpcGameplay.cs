@@ -31,7 +31,7 @@ namespace MakingJam.NPC
         void Start()
         {
             started = true;
-            ApplyVisits();
+            ConfigurePatrols();
         }
 
         // Install requests can be cancelled without adding to the repeat history.

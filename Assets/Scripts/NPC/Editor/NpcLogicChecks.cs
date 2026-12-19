@@ -10,6 +10,7 @@ namespace MakingJam.NPC
         public static void Run()
         {
             CheckPatrol();
+            CheckMapPatrol();
             CheckWitness();
             CheckOfficer();
             CheckCrowd();
@@ -26,6 +27,33 @@ namespace MakingJam.NPC
         {
             return actor.Tick(0.1f, visible, installing, Vector2.right * 3,
                 1, 4, actor.Officer ? 250 : 100, 12, 0);
+        }
+
+        static void CheckMapPatrol()
+        {
+            for (int i = 0; i <= 9; i++)
+            {
+                bool police = i == 9;
+                var path = NpcDirector.MapPatrol(i, police);
+                var actor = new PatrolBrain(police, Vector2.zero, path, i);
+                int zones = 0;
+                bool left = false, right = false;
+                for (int tick = 0; tick < 1200; tick++)
+                {
+                    Step(actor);
+                    Vector2 p = actor.Position;
+                    Require(Math.Abs(p.x) < 17.4f && Math.Abs(p.y) < 3.8f, "map boundary");
+                    if (tick < 180) continue; // Ignore the initial trip from the centre.
+                    zones |= p.x < -6 ? 1 : p.x > 6 ? 4 : 2;
+                    left |= p.x < -14;
+                    right |= p.x > 14;
+                }
+                if (i == 0) Require(left, "park patrol");
+                if (i == 1) Require(right, "construction patrol");
+                if (i == 2) Require(zones == 2, "shops patrol");
+                if (i == 5 || police) Require(left && right && zones == 7, "cross-map patrol");
+                if (i >= 3) Require((zones & (zones - 1)) != 0, "cross-zone patrol");
+            }
         }
 
         static void CheckPatrol()

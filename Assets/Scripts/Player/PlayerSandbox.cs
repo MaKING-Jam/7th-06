@@ -24,8 +24,8 @@ namespace MakingJam.Player
 
         void Awake()
         {
-            font = Font.CreateDynamicFontFromOSFont(
-                new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 20);
+            // WebGL에는 OS 글꼴이 없으므로 프로젝트에 포함한 한글 글꼴을 쓴다.
+            font = MakingJam.NPC.GameFont.Get();
         }
 
         void OnEnable()

@@ -7,85 +7,114 @@ namespace MakingJam.NPC
     public sealed partial class NpcDirector
     {
         [Header("Crowd")]
-        [SerializeField, Min(0)] float crowdRadius = 4;
         [SerializeField, Min(0)] float callDuration = 4;
         [SerializeField] NpcAgent[] afternoonExtras;
 
         public int AudienceCount { get; private set; }
         public event Action<int> AudienceChanged;
         public event Action<NpcAgent> TrapTriggered;
-        public NpcAgent Victim { get; private set; }
-        public bool TrapArmed { get; private set; }
+        public event Action<int, int> ComboScored;
         public float OfficerDistance(Vector2 point) => HasOfficer
             ? Vector2.Distance(point, officer.transform.position) : float.PositiveInfinity;
 
-        readonly List<Vector2> seats = new List<Vector2>();
         NpcAgent[] regulars;
         NpcAgent[] shopGuests;
         int permanentCount;
         float guestsLeaveAt;
-        float gatherAt;
+        NpcIncident guestIncident;
 
-        internal void CreateShopGuests(NpcAgent prefab)
+        internal void CreateShopGuests(NpcAgent prefab, Action<NpcAgent, int> configure = null)
         {
-            shopGuests = new NpcAgent[4];
+            shopGuests = new NpcAgent[6];
             for (int i = 0; i < shopGuests.Length; i++)
             {
-                var guest = Instantiate(prefab, Door(i), Quaternion.identity);
+                var guest = Instantiate(prefab, Door(1, i), Quaternion.identity);
+                guest.name = "Shop guest " + (i + 1);
+                guest.Configure(i, false);
+                configure?.Invoke(guest, i);
                 guest.gameObject.SetActive(false);
                 shopGuests[i] = guest;
             }
         }
 
-        static Vector2 Door(int i) => new Vector2(-4.5f + i * 3, 3.45f);
+        // 0 공원, 1 상가 거리, 2 공사장·학교 앞
+        public static int Zone(float x) => x < -5.6f ? 0 : x < 6.2f ? 1 : 2;
+        static readonly int[] GuestCount = { 3, 6, 4 };
 
-        void InviteGuests()
+        // 구경꾼은 맵 위쪽(가게 문, 공원 산책로, 학교 앞)에서 걸어 나온다.
+        static Vector2 Door(int zone, int i)
         {
-            if (shopGuests == null || Mathf.Abs(destination.x) > 6) return;
+            switch (zone)
+            {
+                case 0: return new Vector2(-13.5f + i * 2.6f, 3.45f);
+                case 1: return new Vector2(new[] { -2.2f, .5f, 3.9f, -3.4f, 1.8f, 5.1f }[i % 6], 3.5f);
+                default: return new Vector2(i % 2 == 0 ? 10.4f - i * .3f : 17f, 3.4f);
+            }
+        }
+
+        void InviteGuests(NpcIncident incident)
+        {
+            if (shopGuests == null || permanentCount != 0) return;
+            int zone = Zone(incident.Position.x);
+            int count = GuestCount[zone];
+            guestIncident = incident;
+            guestsLeaveAt = 0;
             permanentCount = residents.Length;
-            Array.Resize(ref residents, permanentCount + shopGuests.Length);
-            for (int i = 0; i < shopGuests.Length; i++)
+            Array.Resize(ref residents, permanentCount + count);
+            for (int i = 0; i < count; i++)
             {
                 var guest = shopGuests[i];
-                guest.transform.position = Door(i);
-                guest.SetRoute(Door(i));
+                Vector2 door = Door(zone, i);
+                guest.transform.position = door;
+                guest.SetRoute(door);
                 guest.StopApplause();
                 guest.gameObject.SetActive(true);
                 residents[permanentCount + i] = guest;
-                if (TryReserve(destination, guest.Walls, out var seat)) guest.Brain.Gather(seat, destination);
+                if (TryReserve(incident, out var seat)) guest.Brain.Gather(seat, incident.Position);
             }
         }
 
         void DismissGuests()
         {
             guestsLeaveAt = 0;
+            guestIncident = null;
             if (permanentCount == 0) return;
             foreach (var guest in shopGuests) guest.gameObject.SetActive(false);
             Array.Resize(ref residents, permanentCount);
             permanentCount = 0;
         }
 
-        float callTimer, triggerRadius;
-        Vector2 trap;
+        bool IsGuest(NpcAgent actor) => permanentCount != 0 && Array.IndexOf(shopGuests, actor) >= 0;
 
         public void SetAfternoonExtras(params NpcAgent[] extras)
         {
             afternoonExtras = extras;
-            if (started && UsesPlayerMap) ConfigureResidents(extras, 6);
+            if (started && UsesPlayerMap) ConfigureResidents(extras, 16);
         }
 
-        // Keep regular residents on quest routes for all three rounds.
+        // 낮에는 10명이 맵 위쪽에서 새로 들어오고 밤에는 다시 빠진다.
         public void SetAfternoon(bool enabled)
         {
             DismissGuests();
             if (regulars == null) regulars = residents ?? Array.Empty<NpcAgent>();
             var active = new List<NpcAgent>(regulars);
             if (afternoonExtras != null)
-                foreach (var extra in afternoonExtras)
+                for (int i = 0; i < afternoonExtras.Length; i++)
                 {
+                    var extra = afternoonExtras[i];
                     if (!extra || extra.IsOfficer || active.Contains(extra)) continue;
-                    if (!enabled && extra == Victim) EndIncident();
-                    if (!enabled) { extra.Brain?.ResetObservation(); extra.StopApplause(); }
+                    if (!enabled)
+                    {
+                        foreach (var item in incidents)
+                            if (item.Victim == extra && !item.Resolved) ResolveIncident(item, false);
+                        extra.Brain?.ResetObservation();
+                        extra.StopApplause();
+                    }
+                    else if (!extra.gameObject.activeSelf)
+                    {
+                        extra.transform.position = Door(i % 3, i / 3);
+                        extra.Brain?.SyncPosition(extra.transform.position);
+                    }
                     extra.gameObject.SetActive(enabled);
                     if (enabled) active.Add(extra);
                 }
@@ -95,75 +124,115 @@ namespace MakingJam.NPC
 
         public void ResetRound()
         {
-            EndIncident();
+            ClearIncidents();
             ResetQuestHistory();
             Array.Clear(inside, 0, inside.Length);
             SetInstalling(false);
-            TrapArmed = false;
+            ClearBanana();
+            Frozen = false;
+            graceUntil = 0;
             SetAfternoon(false);
             if (officer) officer.Brain?.ResetObservation();
             foreach (var actor in residents)
-                if (actor) { actor.Brain?.ResetObservation(); actor.StopApplause(); }
+                if (actor) { actor.Brain?.ResetObservation(); actor.StopApplause(); actor.Witnessed = null; }
         }
-
-        public void ArmTrap(Vector2 position, float radius = 0.4f)
-        {
-            if (!isActiveAndEnabled) return;
-            trap = position;
-            triggerRadius = Mathf.Max(0.01f, radius);
-            TrapArmed = true;
-        }
-
-        public void DisarmTrap() => TrapArmed = false;
 
         static bool Active(NpcAgent actor) =>
             actor && actor.isActiveAndEnabled && !actor.IsOfficer && actor.Brain != null;
 
-        public void UseMegaphone(Vector2 origin, float radius, float suspicion)
+        static bool Watching(NpcAgent actor, NpcIncident incident) =>
+            Active(actor) && (actor.Brain.State == NpcState.Audience || actor.Brain.State == NpcState.Gathering) &&
+            actor.Brain.Focus == incident.Position;
+
+        // 확성기: 반경 안 주민을 진행 중인 가장 가까운 사고로, 없으면 내 위치로 부른다.
+        // 정의로는 끌려오지 않고 의심만 오른다.
+        public void UseMegaphone(Vector2 origin, float radius, float suspicion, float officerSuspicion = 0)
         {
             if (!isActiveAndEnabled) return;
-            if (!IncidentActive)
+            NpcIncident target = null;
+            float best = float.PositiveInfinity;
+            foreach (var item in incidents)
             {
-                ReleaseCrowd(false);
-                callTimer = Mathf.Max(0.01f, callDuration);
+                if (item.Resolved || item.Call) continue;
+                float d = Vector2.Distance(origin, item.Position);
+                if (d < best) { best = d; target = item; }
             }
-            Gather(origin, radius, IncidentActive ? destination : origin, suspicion);
+            if (target == null)
+            {
+                foreach (var item in incidents)
+                    if (item.Call) { item.CallUntil = Now; }
+                TickIncidents();
+                target = new NpcIncident { Call = true, Position = NpcTuning.ClampWalkable(origin), StartedAt = Now };
+                target.CallUntil = Now + Mathf.Max(.01f, callDuration);
+                incidents.Add(target);
+            }
+            Gather(origin, radius, suspicion, target);
+            if (officerSuspicion > 0 && HasOfficer && Now >= graceUntil &&
+                Vector2.Distance(officer.transform.position, origin) <= radius &&
+                officer.Brain.RaiseSuspicion(officerSuspicion))
+                Notify(officer, new Attempt());
         }
 
-        void Gather(Vector2 origin, float radius, Vector2 center, float increase)
+        // 사고 주변을 걷는 주민을 가장 가까운 사고 현장으로 모은다.
+        void Gather(Vector2 origin, float radius, float increase, NpcIncident forced = null)
         {
             if (residents == null) return;
             var call = new Attempt();
             foreach (var actor in residents)
             {
-                if (!Active(actor) || actor == Victim ||
+                if (!Active(actor) || IsVictim(actor) ||
                     Vector2.Distance(actor.transform.position, origin) > radius) continue;
                 var brain = actor.Brain;
-                if (increase > 0 && brain.RaiseSuspicion(increase))
+                if (brain.Incapacitated) continue;
+                if (increase > 0 && Now >= graceUntil && brain.RaiseSuspicion(increase))
                 {
                     actor.Witnessed = call;
                     continue;
                 }
-                if (brain.IsWatching ||
-                    brain.State == NpcState.Gathering || (!IncidentActive && brain.IsWitness)) continue;
-                if (TryReserve(center, actor.Walls, out var seat)) brain.Gather(seat, center);
+                if (brain.IsWatching || brain.State == NpcState.Gathering) continue;
+                var incident = forced ?? NearestOpen(actor.transform.position);
+                // 신고하러 가던 목격자도 사고 현장은 구경한다. 멋진 구출을 보면 의심을 잊는다.
+                if (incident == null || (incident.Call && brain.IsWitness)) continue;
+                if (TryReserve(incident, out var seat)) brain.Gather(seat, incident.Position);
             }
         }
 
-        bool TryReserve(Vector2 center, LayerMask walls, out Vector2 seat)
+        NpcIncident NearestOpen(Vector2 from)
         {
-            for (int ring = 1; ring <= 3; ring++)
+            NpcIncident best = null;
+            float distance = NpcTuning.CrowdRadius;
+            foreach (var item in incidents)
             {
-                int slots = 8 * ring;
+                if (item.Resolved || item.Call) continue;
+                float d = Vector2.Distance(from, item.Position);
+                if (d > distance) continue;
+                distance = d;
+                best = item;
+            }
+            return best;
+        }
+
+        bool IsVictim(NpcAgent actor)
+        {
+            foreach (var item in incidents) if (item.Victim == actor && !item.Resolved) return true;
+            return false;
+        }
+
+        // 한 줄에 7명씩, 바깥으로 줄을 늘린다. 셋째 줄까지가 박수로 세는 150px 안이다.
+        bool TryReserve(NpcIncident incident, out Vector2 seat)
+        {
+            Vector2 center = incident.Position;
+            for (int ring = 1; ring <= 4; ring++)
+            {
+                int slots = 7 * ring;
+                float radius = .75f + .6f * (ring - 1);
                 for (int i = 0; i < slots; i++)
                 {
-                    float arc = i * 2 * Mathf.PI / slots;
-                    seat = center + new Vector2(Mathf.Cos(arc), Mathf.Sin(arc)) * (0.4f + 0.65f * ring);
-                    if (UsesPlayerMap && (Mathf.Abs(seat.x) > 17.35f || Mathf.Abs(seat.y) > 3.7f)) continue;
-                    if (seats.Contains(seat)) continue;
-                    if (walls.value != 0 && (Physics2D.OverlapCircle(seat, 0.30f, walls) ||
-                        Physics2D.Linecast(center, seat, walls))) continue;
-                    seats.Add(seat);
+                    float arc = (i + .5f * (ring % 2)) * 2 * Mathf.PI / slots;
+                    seat = center + new Vector2(Mathf.Cos(arc), Mathf.Sin(arc) * .8f) * radius;
+                    if (!NpcTuning.Walkable.Contains(seat)) continue;
+                    if (incident.Seats.Contains(seat)) continue;
+                    incident.Seats.Add(seat);
                     return true;
                 }
             }
@@ -171,52 +240,113 @@ namespace MakingJam.NPC
             return false;
         }
 
-        void ReleaseCrowd(bool impressive)
+        void ReleaseIncident(NpcIncident incident)
         {
-            callTimer = 0;
-            seats.Clear();
-            Victim = null;
+            incident.Seats.Clear();
+            if (guestIncident == incident && permanentCount != 0) guestsLeaveAt = Now + 1.5f;
             if (residents == null) return;
             foreach (var actor in residents)
-                if (Active(actor)) actor.Brain.Release(impressive);
+                if (Watching(actor, incident)) actor.Brain.Release(incident.Impressive);
         }
 
         void UpdateCount()
         {
-            int count = 0;
-            if (IncidentActive && residents != null)
-                foreach (var actor in residents)
-                    if (Active(actor) && actor.Brain.IsWatching) count++;
-            if (count == AudienceCount) return;
-            AudienceCount = count;
-            AudienceChanged?.Invoke(count);
+            int total = 0;
+            foreach (var item in incidents)
+            {
+                if (item.Call) continue;
+                int count = 0;
+                if (residents != null)
+                    foreach (var actor in residents)
+                        if (Active(actor) && actor.Brain.IsWatching && actor.Brain.Focus == item.Position &&
+                            Vector2.Distance(actor.Brain.Position, item.Position) <= NpcTuning.AudienceRadius + .01f)
+                            count++;
+                item.Audience = count;
+                if (!item.Resolved) total += count;
+            }
+            if (total == AudienceCount) return;
+            AudienceCount = total;
+            AudienceChanged?.Invoke(total);
         }
 
-        void TickItems(float dt)
+        // ---- 바나나 ----
+        public bool TrapArmed { get; private set; }
+        public Vector2 TrapPosition { get; private set; }
+        public NpcAgent SlipVictim { get; private set; }
+        public int Combo { get; private set; }
+
+        public void ArmTrap(Vector2 position)
         {
-            if (!IncidentActive && guestsLeaveAt > 0 && Time.time >= guestsLeaveAt) DismissGuests();
-            if (IncidentActive && Time.time >= gatherAt)
-            {
-                gatherAt = Time.time + .5f;
-                Gather(destination, crowdRadius, destination, 0);
-            }
-            if (callTimer > 0 && (callTimer -= dt) <= 0) ReleaseCrowd(false);
-            if (residents == null) return;
-            if (!TrapArmed || IncidentActive || !HasOfficer) return;
-            NpcAgent nearest = null;
-            float best = triggerRadius * triggerRadius;
-            foreach (var actor in residents)
-            {
-                if (!Active(actor) || actor.Brain.IsWitness || actor.Brain.State == NpcState.Victim ||
-                    (permanentCount != 0 && Array.IndexOf(shopGuests, actor) >= 0)) continue;
-                float distance = ((Vector2)actor.transform.position - trap).sqrMagnitude;
-                if (distance > best) continue;
-                best = distance;
-                nearest = actor;
-            }
-            if (!nearest || !BeginIncident(trap, nearest)) return;
+            if (!isActiveAndEnabled) return;
+            TrapPosition = position;
+            TrapArmed = true;
+        }
+
+        public void DisarmTrap() => TrapArmed = false;
+
+        void ClearBanana()
+        {
             TrapArmed = false;
-            TrapTriggered?.Invoke(nearest);
+            SlipVictim = null;
+            Combo = 0;
+        }
+
+        void TickBanana(float dt)
+        {
+            if (residents == null) return;
+            if (TrapArmed && HasOfficer && IncidentFor(NpcQuest.Banana) == null && !SlipVictim)
+            {
+                NpcAgent nearest = null;
+                float best = NpcTuning.TrapTrigger * NpcTuning.TrapTrigger;
+                foreach (var actor in residents)
+                {
+                    if (!Active(actor) || actor.Brain.IsWitness || actor.Brain.Incapacitated || IsGuest(actor)) continue;
+                    float distance = ((Vector2)actor.transform.position - TrapPosition).sqrMagnitude;
+                    if (distance > best) continue;
+                    best = distance;
+                    nearest = actor;
+                }
+                if (nearest)
+                {
+                    // 걷던 방향 그대로 초당 300px × 0.7초 미끄러진다.
+                    TrapArmed = false;
+                    SlipVictim = nearest;
+                    Combo = 0;
+                    Vector2 dir = nearest.Brain.Velocity.sqrMagnitude > .0001f
+                        ? nearest.Brain.Velocity.normalized : nearest.Brain.Facing;
+                    nearest.Brain.Slide(dir * NpcTuning.SlipSpeed, NpcTuning.SlipSeconds, true);
+                    TrapTriggered?.Invoke(nearest);
+                }
+            }
+            CheckBumps();
+        }
+
+        // 미끄러지는 주민 50px 안의 주민은 5초 기절하고 같은 방향으로 이어서 미끄러진다.
+        void CheckBumps()
+        {
+            foreach (var mover in residents)
+            {
+                if (!Active(mover) || mover.Brain.State != NpcState.Sliding) continue;
+                Vector2 velocity = mover.Brain.Velocity;
+                if (velocity.sqrMagnitude < .0001f) continue;
+                Vector2 dir = velocity.normalized;
+                foreach (var other in residents)
+                {
+                    if (other == mover || !Active(other) || other.Brain.Incapacitated || IsVictim(other)) continue;
+                    if (Vector2.Distance(other.transform.position, mover.transform.position) > NpcTuning.BumpRadius) continue;
+                    other.Brain.Slide(dir * NpcTuning.BumpSpeed, NpcTuning.BumpSeconds, false, NpcTuning.BumpWobble);
+                    Combo++;
+                    ComboScored?.Invoke(Combo, NpcTuning.ComboPoints * Combo);
+                }
+            }
+        }
+
+        void OnSlipStopped(NpcAgent actor)
+        {
+            if (actor != SlipVictim) return;
+            SlipVictim = null;
+            var incident = BeginIncident(NpcQuest.Banana, actor.transform.position, actor);
+            if (incident == null) actor.Brain.ResumePatrol();
         }
     }
 }

@@ -1,5 +1,6 @@
 using UnityEngine;
 using MakingJam.Core;
+using MakingJam.Items;
 
 namespace MakingJam.Player
 {
@@ -8,6 +9,10 @@ namespace MakingJam.Player
     {
         public PlayerController player;
         public GameManager game;
+        public Megaphone megaphone;
+        public LineRenderer callRange;
+        float hideCallAt;
+        string callMessage;
         static readonly string[] RoundNames = { "아침", "낮", "밤" };
         float releaseAt;
         string status;
@@ -24,16 +29,37 @@ namespace MakingJam.Player
 
         void OnEnable()
         {
+            if (megaphone) megaphone.Used += ShowCall;
             player.BananaRequested += OnBanana;
             player.InteractionRequested += OnInteract;
             if (game)
             {
                 game.RoundStarted += OnRoundStarted;
-                game.GameEnded += Release;
+                game.GameEnded += ResetPractice;
             }
         }
 
-        void OnRoundStarted(Round round) => Release();
+        void OnRoundStarted(Round round) => ResetPractice();
+
+        void ResetPractice()
+        {
+            if (callRange) callRange.enabled = false;
+            hideCallAt = 0;
+            Release();
+        }
+
+        void ShowCall(Vector2 origin, float radius, float suspicion)
+        {
+            callMessage = $"주민 호출 · 의심 +{suspicion:0.##} 요청";
+            hideCallAt = Time.time + 1.2f;
+            if (!callRange) return;
+            for (int i = 0; i < callRange.positionCount; i++)
+            {
+                float angle = 2f * Mathf.PI * i / callRange.positionCount;
+                callRange.SetPosition(i, origin + radius * new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)));
+            }
+            callRange.enabled = true;
+        }
 
         void OnBanana(Vector2 position)
         {
@@ -51,6 +77,8 @@ namespace MakingJam.Player
 
         void Update()
         {
+            if (callRange && callRange.enabled && Time.time >= hideCallAt)
+                callRange.enabled = false;
             nearby = player.CanAct ? player.FindTarget() : null;
             if (releaseAt > 0 && (Time.time >= releaseAt || Input.GetKeyDown(KeyCode.Escape)))
                 Release();
@@ -68,15 +96,16 @@ namespace MakingJam.Player
 
         void OnDisable()
         {
+            if (megaphone) megaphone.Used -= ShowCall;
             if (game)
             {
                 game.RoundStarted -= OnRoundStarted;
-                game.GameEnded -= Release;
+                game.GameEnded -= ResetPractice;
             }
             if (!player) return;
             player.BananaRequested -= OnBanana;
             player.InteractionRequested -= OnInteract;
-            Release();
+            ResetPractice();
         }
 
         void Badge(Rect rect, string text, Color color)
@@ -120,6 +149,17 @@ namespace MakingJam.Player
                 int time = Mathf.CeilToInt(game.RemainingSeconds);
                 Badge(new Rect(10 * scale, 8 * scale, 200 * scale, 32 * scale),
                     $"{index + 1}R   {RoundNames[index]}   {time / 60:00}:{time % 60:00}", Color.white);
+            }
+            if (megaphone)
+            {
+                int wait = Mathf.CeilToInt(megaphone.CooldownRemaining);
+                string item = wait > 0 ? $"E  확성기  {wait}초" :
+                    player.CanAct ? "E  확성기  준비" : "E  확성기  사용 불가";
+                Badge(new Rect(Screen.width - 210 * scale, 8 * scale, 200 * scale, 32 * scale),
+                    item, wait == 0 && player.CanAct ? Color.cyan : Color.white);
+                if (Time.time < hideCallAt)
+                    Badge(new Rect(Screen.width / 2f - 135 * scale, 44 * scale, 270 * scale, 30 * scale),
+                        callMessage, Color.yellow);
             }
             int zone = player.transform.position.x < -6 ? 0 : player.transform.position.x < 6 ? 1 : 2;
             for (int i = 0; i < Zones.Length; i++)

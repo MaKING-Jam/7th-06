@@ -176,6 +176,7 @@ namespace MakingJam.NPC
         {
             if (!Playing) return;
             Strikes++;
+            GameAudio.Play("s45_caught_1");
             StrikeChanged?.Invoke(Strikes);
             // 들킴이 찍힌 사건의 증거는 바로 사라진다.
             if (quest.HasValue && slots[(int)quest.Value].Phase == Phase.Evidence) ClearEvidence(quest.Value);
@@ -245,7 +246,9 @@ namespace MakingJam.NPC
             if (slot.Phase != Phase.Idle && !relocate) return false;
             float wait = slot.ReadyAt - director.Now;
             if (wait > 0) { Show($"다시 쓰려면 {Mathf.CeilToInt(wait)}초"); return false; }
-            return director.BeginSetup(quest);
+            if (!director.BeginSetup(quest)) return false;
+            GameAudio.Play("freesound_community-086374_shaken-bush-40116", .35f);
+            return true;
         }
 
         void OnBanana(Vector2 position)
@@ -292,6 +295,7 @@ namespace MakingJam.NPC
             if (!success) { director.CancelSetup(); return; }
             var slot = slots[(int)quest];
             director.CompleteSetup();
+            GameAudio.Play(quest == NpcQuest.Banana ? "floraphonic-slime-squish-5-218569" : "s14_armed_1");
             slot.Repeat = director.LastRepeatFactor;
             slot.Phase = Phase.Placed;
             slot.Site = position;
@@ -325,6 +329,7 @@ namespace MakingJam.NPC
             if (placingBanana) director.CancelSetup();
             placingBanana = resumeBanana = false;
             slots[(int)NpcQuest.Banana].Phase = Phase.Slipping;
+            GameAudio.Play("universfield-whistle-slide-down-03-352451");
             Show("주민이 바나나를 밟았다!");
         }
 
@@ -339,6 +344,9 @@ namespace MakingJam.NPC
             var slot = slots[(int)incident.Quest];
             slot.Phase = Phase.Incident;
             slot.Incident = incident;
+            GameAudio.Play("s19_alarm_1", .3f);
+            if (incident.Quest == NpcQuest.Cat) GameAudio.Play("sound_garage-cat-meow-8-fx-306184");
+            if (incident.Quest == NpcQuest.Ladder) GameAudio.Play("dragon-studio-door-opening-397990");
             slot.Site = incident.Position;
             Show($"{DeviceNames[(int)incident.Quest]} 사고! Space로 구출");
         }
@@ -350,6 +358,7 @@ namespace MakingJam.NPC
                 solving.HasValue || cleaning.HasValue || !player.CanAct) return false;
             if (SpaceTarget() != quest) return false;
             solving = quest;
+            GameAudio.Play("s26_start_1");
             player.SetMinigame(true);
             director.Frozen = true;
             return true;
@@ -386,6 +395,7 @@ namespace MakingJam.NPC
             Show(result == Outcome.Officer ? $"정의로 구출 성공 · 관객 {audience}명" :
                 result == Outcome.Player ? $"구출! 관객 {audience}명 · 박수 ×{factor:0.##}" :
                 $"아슬아슬 구출 · 관객 {audience}명");
+            if (result == Outcome.Player) GameAudio.Applaud(audience);
             RescueEnded?.Invoke(quest, result, audience, factor);
         }
 
@@ -497,7 +507,10 @@ namespace MakingJam.NPC
             bool held = Input.GetKey(KeyCode.Space) && !waitForSpaceRelease && player.CanMove && target.HasValue;
             if (cleaning.HasValue && (!held || target != cleaning)) StopCleanup();
             if (held && !cleaning.HasValue && !director.Installing && director.BeginCleanup(target.Value))
+            {
                 cleaning = target;
+                if (target == NpcQuest.Banana) GameAudio.Play("freesound_community-086374_shaken-bush-40116", .35f);
+            }
             if (cleaning.HasValue)
             {
                 cleanupProgress += Time.deltaTime / NpcTuning.CleanupSeconds;

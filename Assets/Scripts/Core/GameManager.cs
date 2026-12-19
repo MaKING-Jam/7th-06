@@ -25,6 +25,7 @@ namespace MakingJam.Core
         void Awake()
         {
             spawn = player.transform.position;
+            gameObject.AddComponent<GameAudio>();
             player.SetGameLocked(true);
         }
 

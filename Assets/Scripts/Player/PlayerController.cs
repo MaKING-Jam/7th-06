@@ -41,7 +41,14 @@ namespace MakingJam.Player
                 (up ? 1 : 0) - (down ? 1 : 0)).normalized;
         }
 
-        void FixedUpdate() => body.velocity = CanMove ? direction * moveSpeed : Vector2.zero;
+        float nextStep;
+        void FixedUpdate()
+        {
+            body.velocity = CanMove ? direction * moveSpeed : Vector2.zero;
+            if (body.velocity.sqrMagnitude < .01f || Time.time < nextStep) return;
+            nextStep = Time.time + .32f;
+            MakingJam.Core.GameAudio.Play("freesound_community-wood-step-sample-1-47664", .13f);
+        }
 
         public void RequestBanana()
         {

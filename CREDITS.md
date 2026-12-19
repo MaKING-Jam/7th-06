@@ -17,6 +17,14 @@
 | 나눔스퀘어 네오 Bold | `Assets/Art/Fonts/NanumSquareNeo-Bold.otf` | NAVER Corp. · SIL Open Font License 1.1 (`Assets/Art/Fonts/OFL.txt`). WebGL에서 한글 표시용으로 포함 |
 | 바나나 껍질, 시야 부채꼴, 관객 원 | 코드 생성 | 팀 제작 |
 
+| 잠입·낮·밤 BGM 및 효과음 8종 | `Assets/Resources/GameAudio` | 팀 제공 Claude 생성 후보 S-02, 04, 14, 18, 19, 26, 28, 45, 49, 52 |
+| 발소리 47664 · 꾸미기 40116 | `Assets/Resources/GameAudio` | Pixabay · [freesound_community](https://pixabay.com/ko/users/freesound_community-46691455/) |
+| 바나나 놓기 218569 | `Assets/Resources/GameAudio` | Pixabay · [floraphonic](https://pixabay.com/ko/users/floraphonic-38928062/) |
+| 미끄러짐 03 352451 | `Assets/Resources/GameAudio` | Pixabay · [Universfield](https://pixabay.com/ko/users/universfield-28281460/) |
+| 고양이 306184 | `Assets/Resources/GameAudio` | Pixabay · [SOUND_GARAGE](https://pixabay.com/ko/users/sound_garage-47313534/) |
+| 사다리 397990 | `Assets/Resources/GameAudio` | Pixabay · [DRAGON-STUDIO](https://pixabay.com/ko/users/dragon-studio-38165424/) |
+| 박수갈채 383901 | `Assets/Resources/GameAudio` | Pixabay · [vvqne](https://pixabay.com/ko/sound-effects/사람들-applause-383901/) |
+
 ## 라이브러리 및 저작권 고지
 
 <!-- 배포 조건에 따라 필요한 문구와 라이선스 전문을 포함합니다. -->

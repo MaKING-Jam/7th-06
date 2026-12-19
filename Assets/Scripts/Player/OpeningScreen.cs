@@ -189,7 +189,7 @@ namespace MakingJam.Player
             colors.disabledColor = new Color32(213, 214, 220, 255);
             button.colors = colors;
             button.interactable = action != null;
-            if (action != null) button.onClick.AddListener(action);
+            if (action != null) button.onClick.AddListener(() => { MakingJam.Core.GameAudio.Play("s52_button_1"); action(); });
         }
 
         void StartPlay()

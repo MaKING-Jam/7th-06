@@ -390,17 +390,9 @@ namespace MakingJam.NPC
                 DrawActors(cam);
                 DrawAction(cam);
                 DrawMap();
-                string strikes = new string('●', Mathf.Min(3, Strikes)) + new string('○', Mathf.Max(0, 3 - Strikes));
-                Label(10, 44, 230, $"들킴 {strikes}     관객 {director.AudienceCount}명", Strikes > 0 ? Coral : Color.white);
-                if (director.GraceRemaining > 0) Label(10, 72, 230, "들킨 직후 · 잠깐 의심이 쌓이지 않음", Mint);
-                if (Time.time < MessageUntil) Label(240, 78, 480, Message, Gold);
-                var banana = slots[0];
-                string peel = placingBanana ? "바나나 설치 중" :
-                    banana.Phase == Phase.Placed && director.TrapArmed ? "E 꾹  바나나 옮기기" :
-                    banana.Phase == Phase.Evidence ? "바나나 증거 남음" :
-                    banana.Phase != Phase.Idle ? "바나나 사고" :
-                    CooldownOf(NpcQuest.Banana) > 0 ? $"바나나 {Mathf.CeilToInt(CooldownOf(NpcQuest.Banana))}초" : "E 꾹  바나나";
-                Label(0, 508, 960, $"WASD 이동     |     {peel}     |     Q 확성기     |     Space 꾹 꾸미기·증거 치우기     |     Space 구출", Color.white);
+                DrawPlayHud();
+                if (director.GraceRemaining > 0) Label(18, 87, 240, "들킨 직후 · 잠깐 의심이 쌓이지 않음", Mint);
+                if (Time.time < MessageUntil) Label(240, 110, 480, Message, Gold);
             }
             finally
             {

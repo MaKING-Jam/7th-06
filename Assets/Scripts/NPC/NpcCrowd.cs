@@ -126,7 +126,6 @@ namespace MakingJam.NPC
         {
             ClearIncidents();
             ResetQuestHistory();
-            Array.Clear(inside, 0, inside.Length);
             SetInstalling(false);
             ClearBanana();
             Frozen = false;
@@ -144,28 +143,17 @@ namespace MakingJam.NPC
             Active(actor) && (actor.Brain.State == NpcState.Audience || actor.Brain.State == NpcState.Gathering) &&
             actor.Brain.Focus == incident.Position;
 
-        // 확성기: 반경 안 주민을 진행 중인 가장 가까운 사고로, 없으면 내 위치로 부른다.
+        // 확성기: 반경 안 주민을 내 위치로 부른다. 부른 주민은 의심이 오른다.
         // 정의로는 끌려오지 않고 의심만 오른다.
         public void UseMegaphone(Vector2 origin, float radius, float suspicion, float officerSuspicion = 0)
         {
             if (!isActiveAndEnabled) return;
-            NpcIncident target = null;
-            float best = float.PositiveInfinity;
             foreach (var item in incidents)
-            {
-                if (item.Resolved || item.Call) continue;
-                float d = Vector2.Distance(origin, item.Position);
-                if (d < best) { best = d; target = item; }
-            }
-            if (target == null)
-            {
-                foreach (var item in incidents)
-                    if (item.Call) { item.CallUntil = Now; }
-                TickIncidents();
-                target = new NpcIncident { Call = true, Position = NpcTuning.ClampWalkable(origin), StartedAt = Now };
-                target.CallUntil = Now + Mathf.Max(.01f, callDuration);
-                incidents.Add(target);
-            }
+                if (item.Call) { item.CallUntil = Now; }
+            TickIncidents();
+            var target = new NpcIncident { Call = true, Position = NpcTuning.ClampWalkable(origin), StartedAt = Now };
+            target.CallUntil = Now + Mathf.Max(.01f, callDuration);
+            incidents.Add(target);
             Gather(origin, radius, suspicion, target);
             if (officerSuspicion > 0 && HasOfficer && Now >= graceUntil &&
                 Vector2.Distance(officer.transform.position, origin) <= radius &&
@@ -308,36 +296,39 @@ namespace MakingJam.NPC
                 }
                 if (nearest)
                 {
-                    // 걷던 방향 그대로 초당 300px × 0.7초 미끄러진다.
+                    // 걷던 방향 그대로 200px 미끄러진다.
                     TrapArmed = false;
                     SlipVictim = nearest;
                     Combo = 0;
                     Vector2 dir = nearest.Brain.Velocity.sqrMagnitude > .0001f
                         ? nearest.Brain.Velocity.normalized : nearest.Brain.Facing;
-                    nearest.Brain.Slide(dir * NpcTuning.SlipSpeed, NpcTuning.SlipSeconds, true);
+                    nearest.Brain.Slide(dir, NpcTuning.SlipDistance, true);
                     TrapTriggered?.Invoke(nearest);
                 }
             }
             CheckBumps();
         }
 
-        // 미끄러지는 주민 50px 안의 주민은 5초 기절하고 같은 방향으로 이어서 미끄러진다.
+        // 미끄러지는 주민 50px 안의 주민과 부딪힌다. 부딪힌 쪽은 그 자리에서 멈추고(피해자면 거기가 사고 지점),
+        // 부딪힌 주민이 같은 방향으로 50px씩 줄어든 거리를 이어서 미끄러진 뒤 5초 기절한다.
+        // 같은 프레임에 여러 명이면 전부 부딪힌다. 이미 미끄러지거나 기절한 주민, 피해자는 다시 부딪히지 않는다.
         void CheckBumps()
         {
             foreach (var mover in residents)
             {
-                if (!Active(mover) || mover.Brain.State != NpcState.Sliding) continue;
-                Vector2 velocity = mover.Brain.Velocity;
-                if (velocity.sqrMagnitude < .0001f) continue;
-                Vector2 dir = velocity.normalized;
+                if (!Active(mover) || mover.Brain.State != NpcState.Sliding || mover.Brain.SlideEnding) continue;
+                Vector2 dir = mover.Brain.SlideDirection;
+                bool hit = false;
                 foreach (var other in residents)
                 {
                     if (other == mover || !Active(other) || other.Brain.Incapacitated || IsVictim(other)) continue;
                     if (Vector2.Distance(other.transform.position, mover.transform.position) > NpcTuning.BumpRadius) continue;
-                    other.Brain.Slide(dir * NpcTuning.BumpSpeed, NpcTuning.BumpSeconds, false, NpcTuning.BumpWobble);
                     Combo++;
+                    other.Brain.Slide(dir, NpcTuning.BumpDistance(Combo), false);
                     ComboScored?.Invoke(Combo, NpcTuning.ComboPoints * Combo);
+                    hit = true;
                 }
+                if (hit) mover.Brain.StopSlide();
             }
         }
 

@@ -2750,6 +2750,7 @@ GameObject:
   m_Component:
   - component: {fileID: 529336363}
   - component: {fileID: 529336362}
+  - component: {fileID: 529336364}
   m_Layer: 0
   m_Name: Town Map
   m_TagString: Untagged
@@ -2798,7 +2799,7 @@ SpriteRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: -1000
-  m_Sprite: {fileID: 21300000, guid: 531fffb15dff1c94d85d6413742446fc, type: 3}
+  m_Sprite: {fileID: 21300000, guid: ea7b35057a4248868c24aa403c8220b0, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -2809,6 +2810,22 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_MaskInteraction: 0
   m_SpriteSortPoint: 0
+--- !u!114 &529336364
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 529336361}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3e957cf9b672497d8a261c42e13359cd, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  game: {fileID: 1037956349}
+  morning: {fileID: 21300000, guid: ea7b35057a4248868c24aa403c8220b0, type: 3}
+  afternoon: {fileID: 21300000, guid: ec3d3a73776c4200b254136d70af66cc, type: 3}
+  night: {fileID: 21300000, guid: 5a1506ecb2e24177a59e082ae7352986, type: 3}
 --- !u!4 &529336363
 Transform:
   m_ObjectHideFlags: 0

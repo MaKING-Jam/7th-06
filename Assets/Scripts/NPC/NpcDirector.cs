@@ -49,7 +49,7 @@ namespace MakingJam.NPC
         float graceUntil;
         NpcIncident officerTarget;
         // Witnesses can reach the officer after a new installation has begun.
-        internal sealed class Attempt { public bool Reported; public NpcQuest? Quest; }
+        internal sealed class Attempt { public bool Reported, Cleanup; public NpcQuest? Quest; }
         Attempt attempt = new Attempt();
 
         readonly List<NpcIncident> incidents = new List<NpcIncident>();
@@ -326,10 +326,21 @@ namespace MakingJam.NPC
                 if (!HasOfficer && before == NpcState.Witness) continue;
                 var result = resident.Step(dt, player, GainFor(resident), station);
                 if (before != NpcState.Witness && resident.Brain.State == NpcState.Witness)
-                    resident.Witnessed = attempt;
+                {
+                    // 증거 치우기를 여러 명이 봤으면 먼저 본 한 명만 신고하러 간다.
+                    if (attempt.Cleanup && HasReporter(attempt)) resident.Brain.ForgetReport();
+                    else resident.Witnessed = attempt;
+                }
                 if (result == NpcSignal.Report) Notify(resident, resident.Witnessed);
                 else if (result == NpcSignal.Stopped) OnSlipStopped(resident);
             }
+        }
+
+        bool HasReporter(Attempt item)
+        {
+            foreach (var actor in residents)
+                if (Active(actor) && actor.Witnessed == item && actor.Brain.IsWitness) return true;
+            return false;
         }
 
         [Header("Officer")]

@@ -106,10 +106,12 @@ namespace MakingJam.NPC
         float gatherRemaining;
         Vector2 inspectTarget;
         float inspectDelay;
-        Vector2 slideVelocity;
-        float slideLeft, stunLeft, wobble;
+        Vector2 slideDirection;
+        float slideLeft, stunLeft;
         bool slideIsVictim;
         internal Func<Vector2, Vector2, Vector2> Navigate;
+        // 미끄러지는 길에 벽이나 장애물이 있는지(위치, 이동량). 없으면 걸을 수 있는 영역 끝에서만 멈춘다.
+        public Func<Vector2, Vector2, bool> Blocked;
         public bool IsWatching => State == NpcState.Audience;
         public bool IsWitness => State == NpcState.Witness || interruptedReport;
 
@@ -131,21 +133,29 @@ namespace MakingJam.NPC
             interruptedReport = false;
         }
 
-        // 바나나 피해자(victim) 또는 부딪힌 주민. 감속 없이 일정 속도로 미끄러진 뒤 바로 멈춘다.
-        public void Slide(Vector2 velocity, float seconds, bool victim, float wobbleAmplitude = 0)
+        // 바나나 피해자(victim) 또는 부딪힌 주민. 처음 방향 그대로 일정 속도로 distance만큼 미끄러지고,
+        // 감속 없이 바로 멈춘다. 벽이나 장애물에 닿으면 그 자리에서 멈춘다.
+        public void Slide(Vector2 direction, float distance, bool victim)
         {
             if (Officer) return;
-            slideVelocity = velocity;
-            slideLeft = Math.Max(0.01f, seconds);
+            slideDirection = direction.sqrMagnitude > 0.000001f ? direction.normalized : Facing;
+            slideLeft = Math.Max(0.01f, distance);
             slideIsVictim = victim;
-            wobble = wobbleAmplitude;
             stunLeft = victim ? 0 : NpcTuning.StunSeconds;
             interruptedReport = false;
             SeesPlayer = false;
             State = NpcState.Sliding;
-            if (velocity.sqrMagnitude > 0.000001f) Facing = velocity.normalized;
+            Facing = slideDirection;
         }
 
+        // 다른 주민과 부딪힌 주민은 그 자리에서 멈추고, 부딪힌 주민이 미끄러짐을 이어받는다.
+        public void StopSlide()
+        {
+            if (State == NpcState.Sliding) slideLeft = 0;
+        }
+
+        public Vector2 SlideDirection => slideDirection;
+        public bool SlideEnding => State == NpcState.Sliding && slideLeft <= 0;
         public bool SlidingVictim => State == NpcState.Sliding && slideIsVictim;
 
         public void Release(bool impressive)
@@ -255,11 +265,20 @@ namespace MakingJam.NPC
             SeesPlayer = visible && !Incapacitated;
             if (State == NpcState.Sliding)
             {
-                slideLeft -= dt;
-                Vector2 step = slideVelocity * dt;
-                if (wobble > 0) step.y += (float)Math.Sin(slideLeft * 40) * wobble * dt;
-                Position = NpcTuning.ClampWalkable(Position + step);
-                if (slideLeft > 0) return NpcSignal.None;
+                if (slideLeft > 0)
+                {
+                    float move = Math.Min(slideLeft, NpcTuning.SlipSpeed * dt);
+                    Vector2 step = slideDirection * move;
+                    Vector2 target = NpcTuning.ClampWalkable(Position + step);
+                    if ((target - (Position + step)).sqrMagnitude > 0.000001f ||
+                        (Blocked != null && Blocked(Position, step))) slideLeft = 0;
+                    else
+                    {
+                        Position = target;
+                        slideLeft -= move;
+                    }
+                    if (slideLeft > 0) return NpcSignal.None;
+                }
                 if (slideIsVictim)
                 {
                     State = NpcState.Victim;

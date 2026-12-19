@@ -49,7 +49,8 @@ namespace MakingJam.NPC
         // Reinitializes an actor at its current location. Use only at spawn or reset.
         public void SetRoute(params Vector2[] points)
         {
-            Brain = new PatrolBrain(officer, transform.position, points, GetInstanceID()) { Navigate = Detour };
+            Brain = new PatrolBrain(officer, transform.position, points, GetInstanceID())
+                { Navigate = Detour, Blocked = SlideBlocked };
             ApplySpeeds(Brain);
         }
 
@@ -72,6 +73,10 @@ namespace MakingJam.NPC
         float clapUntil;
         internal void Applaud(float seconds = 2) => clapUntil = Time.time + seconds;
         internal void StopApplause() => clapUntil = 0;
+
+        bool SlideBlocked(Vector2 from, Vector2 step) =>
+            walls.value != 0 && step.sqrMagnitude > 0.000001f &&
+            Physics2D.CircleCast(from, 0.25f, step.normalized, step.magnitude, walls);
 
         internal void Nudge(Vector2 offset)
         {

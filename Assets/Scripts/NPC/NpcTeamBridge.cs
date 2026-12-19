@@ -21,7 +21,7 @@ namespace MakingJam.NPC
         {
             public Phase Phase;
             public Vector2 Site;
-            public float Bonus = 1, Repeat = 1;
+            public float Repeat = 1;
             public NpcIncident Incident;
             public float ReadyAt;
             public float EvidenceExpires;
@@ -123,8 +123,7 @@ namespace MakingJam.NPC
                 Strikes = 0;
                 StrikeChanged?.Invoke(0);
             }
-            Show(round == Round.Morning ? "1라운드 아침 · 주민이 안 볼 때 사고를 꾸미세요" :
-                round == Round.Afternoon ? "2라운드 낮 · 주민 10명이 더 나왔습니다" : "3라운드 밤 · 주민이 다시 줄었습니다");
+            MessageUntil = 0;
         }
 
         void StopRound()
@@ -182,8 +181,7 @@ namespace MakingJam.NPC
         {
             director.UseMegaphone(origin, NpcTuning.MegaphoneRadius, NpcTuning.MegaphoneResident,
                 NpcTuning.MegaphoneOfficer);
-            Show(director.IncidentActive ? "확성기 · 주변 주민을 사고 현장으로! (의심 +22)" :
-                "확성기 · 주변 주민을 내 쪽으로! (의심 +22)");
+            Show("확성기 · 주변 주민을 내 쪽으로! (의심 +22)");
         }
 
         bool TryPlace(NpcQuest quest)
@@ -241,7 +239,7 @@ namespace MakingJam.NPC
         {
             if (!success) { director.CancelSetup(); return; }
             var slot = slots[(int)quest];
-            slot.Bonus = director.CompleteSetup(position);
+            director.CompleteSetup();
             slot.Repeat = director.LastRepeatFactor;
             slot.Phase = Phase.Placed;
             slot.Site = position;
@@ -252,17 +250,15 @@ namespace MakingJam.NPC
                 waitForSpaceRelease = true;
                 director.PrioritizeStop((int)quest - 1);
             }
-            Show(quest == NpcQuest.Banana
-                ? slot.Bonus > 1 ? $"바나나 설치 · 정의로 근처 박수 ×{slot.Bonus:0.#}" : "바나나 설치 · 주민이 밟으면 사고 발생"
-                : "설치 완료 · 단골 주민이 지나가길 기다리는 중");
+            Show(quest == NpcQuest.Banana ? "바나나 설치 · 주민이 밟으면 사고 발생"
+                : "설치 완료 · 주민이 지나가길 기다리는 중");
         }
 
         bool TryCatch(int i, NpcAgent actor)
         {
             var quest = (NpcQuest)(i + 1);
             var slot = slots[(int)quest];
-            if (!Playing || slot.Phase != Phase.Placed || !director.IsVisitor(i, actor) ||
-                actor.Brain.State != NpcState.Patrol) return false;
+            if (!Playing || slot.Phase != Phase.Placed || actor.Brain.State != NpcState.Patrol) return false;
             return director.BeginIncident(quest, slot.Site, actor) != null;
         }
 
@@ -331,7 +327,9 @@ namespace MakingJam.NPC
             var incident = slot.Incident;
             if (slot.Phase != Phase.Incident || incident == null || incident.Resolved) return;
             int audience = incident.Audience;
-            float factor = result == Outcome.Officer ? 0 : slot.Bonus * slot.Repeat;
+            // 정의로 근처 배수: 구출한 순간 정의로와 220px 안 ×2, 450px 안 ×1.5
+            float near = director.NearOfficerMultiplier(player ? (Vector2)player.transform.position : incident.Position);
+            float factor = result == Outcome.Officer ? 0 : near * slot.Repeat;
             if (solving == quest) EndMinigame();
             director.ResolveIncident(incident, true, result == Outcome.Player);
             LeaveEvidence(quest, true, result == Outcome.Officer ? NpcTuning.OfficerRescueWait : NpcTuning.PlayerRescueWait);

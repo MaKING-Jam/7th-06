@@ -17,8 +17,8 @@ namespace MakingJam.NPC
         static readonly Color GreenText = new Color32(32, 128, 78, 255);
         static readonly Color CreamText = new Color32(255, 246, 228, 255);
         static readonly Color Rivet = new Color32(242, 190, 40, 255);
-        static readonly Color BarGold = new Color32(242, 184, 22, 255);
-        static readonly Color BarMint = new Color32(62, 190, 120, 255);
+        internal static readonly Color BarGold = new Color32(242, 184, 22, 255);
+        internal static readonly Color BarMint = new Color32(62, 190, 120, 255);
 
         // 텍스처 픽셀 = 가상 화면(960×540) 1단위. 테두리 3, 모서리 깎임 5.
         const int PanelSize = 24, PanelCut = 5, PanelLine = 3, PanelBorder = 9;

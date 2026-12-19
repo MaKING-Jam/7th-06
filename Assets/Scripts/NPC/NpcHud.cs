@@ -173,9 +173,10 @@ namespace MakingJam.NPC
             (point - (Vector2)player.transform.position).sqrMagnitude < SightRadius * SightRadius;
 
         // 같은 월드 반경을 게임 화면과 미니맵에 투영한다. 밖은 윤곽만 남긴다.
-        void Shade(Rect area, Vector2 center, Vector2 radius)
+        UnityEngine.UI.RawImage rescueShade;
+
+        Rect NightUV(Rect area, Vector2 center, Vector2 radius)
         {
-            if (!Night || Event.current.type != EventType.Repaint) return;
             if (!nightMask)
             {
                 const int n = 256;
@@ -191,10 +192,55 @@ namespace MakingJam.NPC
                 nightMask.SetPixels32(pixels);
                 nightMask.Apply(false, true);
             }
-            var uv = new Rect(.5f + (area.xMin - center.x) / (2 * radius.x),
+            return new Rect(.5f + (area.xMin - center.x) / (2 * radius.x),
                 .5f + (center.y - area.yMax) / (2 * radius.y),
                 area.width / (2 * radius.x), area.height / (2 * radius.y));
+        }
+
+        void Shade(Rect area, Vector2 center, Vector2 radius)
+        {
+            if (!Night || Event.current.type != EventType.Repaint) return;
+            var uv = NightUV(area, center, radius);
             GUI.DrawTextureWithTexCoords(area, nightMask, uv);
+        }
+
+        static Vector2 SightSize(Camera cam) =>
+            new Vector2(Width / cam.aspect, Height) * (SightRadius / (2 * cam.orthographicSize));
+
+        // IMGUI는 캔버스 위에 그려지므로 구출 중에는 패널 뒤에서 같은 야간 마스크를 사용한다.
+        void LateUpdate()
+        {
+            bool active = Playing && Night && solving.HasValue && solving != NpcQuest.Banana;
+            if (!active)
+            {
+                if (rescueShade && rescueShade.enabled) rescueShade.enabled = false;
+                return;
+            }
+            var cam = Camera.main;
+            if (!cam) return;
+            if (!rescueShade)
+            {
+                var canvas = GameObject.Find("MiniGameCanvas");
+                if (!canvas) return;
+                var layer = new GameObject("Night Background", typeof(RectTransform), typeof(UnityEngine.UI.RawImage));
+                rescueShade = layer.GetComponent<UnityEngine.UI.RawImage>();
+                rescueShade.raycastTarget = false;
+                var rect = rescueShade.rectTransform;
+                rect.SetParent(canvas.transform, false);
+                rect.SetAsFirstSibling();
+                rect.anchorMin = Vector2.zero;
+                rect.anchorMax = Vector2.one;
+                rect.offsetMin = rect.offsetMax = Vector2.zero;
+            }
+            rescueShade.uvRect = NightUV(new Rect(0, 0, Width, Height),
+                ScreenPoint(cam, player.transform.position), SightSize(cam));
+            rescueShade.texture = nightMask;
+            rescueShade.enabled = true;
+        }
+
+        void OnDisable()
+        {
+            if (rescueShade) rescueShade.enabled = false;
         }
 
         // 지도, 표식, 야간 시야에 같은 배율을 적용하고 아이템 카드와 아래 여백을 맞춘다.
@@ -416,11 +462,7 @@ namespace MakingJam.NPC
                     Bar(note.center.x - 50, note.yMax + 3, 100, cleanupProgress, BarMint);
             }
             if (Night)
-            {
-                float r = SightRadius / (2 * cam.orthographicSize);
-                Shade(new Rect(0, 0, Width, Height), ScreenPoint(cam, player.transform.position),
-                    new Vector2(Width / cam.aspect, Height) * r);
-            }
+                Shade(new Rect(0, 0, Width, Height), ScreenPoint(cam, player.transform.position), SightSize(cam));
             if (timing)
             {
                 Note(Width / 2, timingNoteY, "노란 구간에서 Space", Tone.Plate);
@@ -451,7 +493,7 @@ namespace MakingJam.NPC
                 }
                 var cam = Camera.main;
                 if (!cam) return;
-                // 구출 패널 위에 월드 말풍선, 야간 마스크, 이전 사고 알림을 겹쳐 그리지 않는다.
+                // 캔버스 구출 패널 앞에는 조작법만 표시한다.
                 if (solving.HasValue && solving != NpcQuest.Banana)
                 {
                     string guide = solving == NpcQuest.Cat ? "고양이 구출 · Space를 14번 연타하세요" :

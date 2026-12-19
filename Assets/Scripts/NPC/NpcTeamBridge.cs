@@ -104,6 +104,7 @@ namespace MakingJam.NPC
 
         void OnDestroy()
         {
+            if (rescueShade) Destroy(rescueShade.gameObject);
             if (nightMask) Destroy(nightMask);
             if (bananaIcon) Destroy(bananaIcon);
             if (ringSprite) { Destroy(ringSprite.texture); Destroy(ringSprite); }

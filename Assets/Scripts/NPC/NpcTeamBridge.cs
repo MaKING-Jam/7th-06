@@ -126,7 +126,8 @@ namespace MakingJam.NPC
         void OnDetected(NpcAgent actor)
         {
             if (!Playing) return;
-            StrikeChanged?.Invoke(++Strikes);
+            Strikes++;
+            StrikeChanged?.Invoke(Strikes);
             if (Strikes >= 3) game.EndGame();
         }
 

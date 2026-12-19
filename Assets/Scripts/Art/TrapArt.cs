@@ -20,11 +20,13 @@ namespace MakingJam.Art
             loopIncident = loop;
         }
 
-        SpriteRenderer cat, yarn;
-        Sprite sleeping, startled, meowing;
+        SpriteRenderer cat, yarn, kid, balloon;
+        Sprite sleeping, startled, meowing, smiling, crying, tears;
         static readonly Vector3 CatBed = new Vector3(-.04f, 1.29f, 0);
         static readonly Vector3 BranchTip = new Vector3(-1.20f, 1.62f, 0);
         float jump;
+        float releasedAt;
+        bool released;
 
         static Sprite Load(string name) => Resources.Load<Sprite>("TrapActors/" + name);
 
@@ -42,7 +44,7 @@ namespace MakingJam.Art
 
         public void BindActors(NpcQuest quest)
         {
-            if (cat || !target) return;
+            if (cat || kid || !target) return;
             if (quest == NpcQuest.Cat)
             {
                 var tree = Load("tree");
@@ -57,6 +59,18 @@ namespace MakingJam.Art
                 cat = Part("Tabby", sleeping, .97f, CatBed.x, CatBed.y, 1);
                 yarn = Part("Yarn", wool, .47f, .32f, -.05f, 2);
                 yarn.enabled = false;
+            }
+            else if (quest == NpcQuest.Balloon)
+            {
+                var bunch = Load("bunch");
+                var red = Load("balloon");
+                smiling = Load("kid");
+                crying = Load("cry_a");
+                tears = Load("cry_b");
+                if (!bunch || !red || !smiling || !crying || !tears) return;
+                Part("Balloon bunch", bunch, .78f, 0, 2.02f, 1);
+                kid = Part("Child", smiling, 1.32f, 1.62f, -.12f, 3);
+                balloon = Part("Red balloon", red, 1.18f, 1.91f, .49f, 2);
             }
         }
 
@@ -83,10 +97,25 @@ namespace MakingJam.Art
             cat.transform.localRotation = Quaternion.Euler(0, 0, arc * (awake ? -9 : 9) - shake * 70);
         }
 
+        void AnimateChild()
+        {
+            bool caught = trap.currentState == TrapController.state.Caught;
+            if (caught && !released) releasedAt = Time.time;
+            released = caught;
+            float t = Time.time;
+            float flight = caught ? t - releasedAt : 0;
+            kid.sprite = !caught ? smiling : Mathf.FloorToInt(flight * 5) % 2 == 0 ? crying : tears;
+            balloon.transform.localPosition = new Vector3(1.91f + Mathf.Sin(t * 2.5f) * .025f,
+                .49f + Mathf.Sin(t * 3) * .02f + flight * (1.1f + .32f * flight), 0);
+            balloon.transform.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(-13, 0, flight) + 3 * Mathf.Sin(t * 2));
+            balloon.color = new Color(1, 1, 1, 1 - Mathf.InverseLerp(1.35f, 2.1f, flight));
+        }
+
         void LateUpdate()
         {
             if (!trap || !target || frames == null || frames.Length == 0) return;
             if (cat) { AnimateCat(); return; }
+            if (kid) { AnimateChild(); return; }
             int index = trap.currentState switch
             {
                 TrapController.state.Installed => 1,

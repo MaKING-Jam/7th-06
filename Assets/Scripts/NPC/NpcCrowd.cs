@@ -143,7 +143,12 @@ namespace MakingJam.NPC
             Active(actor) && (actor.Brain.State == NpcState.Audience || actor.Brain.State == NpcState.Gathering) &&
             actor.Brain.Focus == incident.Position;
 
-        // 확성기: 반경 안 주민을 내 위치로 부른다. 부른 주민은 의심이 오른다.
+        const float HornSeconds = 6;
+        readonly HashSet<NpcAgent> listeners = new HashSet<NpcAgent>();
+        float hornUntil, hornRate;
+        Attempt hornAttempt;
+
+        // 호출 범위는 플레이어 기준, 목적지는 가장 가까운 진행 중 사고다.
         // 정의로는 끌려오지 않고 의심만 오른다.
         public void UseMegaphone(Vector2 origin, float radius, float suspicion, float officerSuspicion = 0)
         {
@@ -151,44 +156,49 @@ namespace MakingJam.NPC
             foreach (var item in incidents)
                 if (item.Call) { item.CallUntil = Now; }
             TickIncidents();
-            var target = new NpcIncident { Call = true, Position = NpcTuning.ClampWalkable(origin), StartedAt = Now };
-            target.CallUntil = Now + Mathf.Max(.01f, callDuration);
-            incidents.Add(target);
+            var target = NearestOpen(origin, float.PositiveInfinity);
+            if (target == null)
+            {
+                target = new NpcIncident { Call = true, Position = NpcTuning.ClampWalkable(origin), StartedAt = Now };
+                target.CallUntil = Now + Mathf.Max(.01f, callDuration);
+                incidents.Add(target);
+            }
+            listeners.Clear();
+            hornAttempt = new Attempt();
+            hornUntil = Now + HornSeconds;
+            hornRate = suspicion / HornSeconds;
             Gather(origin, radius, suspicion, target);
             if (officerSuspicion > 0 && HasOfficer && Now >= graceUntil &&
                 Vector2.Distance(officer.transform.position, origin) <= radius &&
                 officer.Brain.RaiseSuspicion(officerSuspicion))
-                Notify(officer, new Attempt());
+                Notify(officer, hornAttempt);
         }
 
         // 사고 주변을 걷는 주민을 가장 가까운 사고 현장으로 모은다.
         void Gather(Vector2 origin, float radius, float increase, NpcIncident forced = null)
         {
             if (residents == null) return;
-            var call = new Attempt();
             foreach (var actor in residents)
             {
                 if (!Active(actor) || IsVictim(actor) ||
                     Vector2.Distance(actor.transform.position, origin) > radius) continue;
                 var brain = actor.Brain;
-                if (brain.Incapacitated) continue;
-                if (increase > 0 && Now >= graceUntil && brain.RaiseSuspicion(increase))
-                {
-                    actor.Witnessed = call;
-                    continue;
-                }
+                if (brain.Incapacitated || (forced != null && brain.State != NpcState.Patrol)) continue;
                 if (brain.IsWatching || brain.State == NpcState.Gathering) continue;
-                var incident = forced ?? NearestOpen(actor.transform.position);
+                var incident = forced ?? NearestOpen(actor.transform.position, NpcTuning.CrowdRadius);
                 // 신고하러 가던 목격자도 사고 현장은 구경한다. 멋진 구출을 보면 의심을 잊는다.
                 if (incident == null || (incident.Call && brain.IsWitness)) continue;
-                if (TryReserve(incident, out var seat)) brain.Gather(seat, incident.Position);
+                if (TryReserve(incident, out var seat))
+                {
+                    brain.Gather(seat, incident.Position);
+                    if (forced != null && increase > 0 && Now >= graceUntil) listeners.Add(actor);
+                }
             }
         }
 
-        NpcIncident NearestOpen(Vector2 from)
+        NpcIncident NearestOpen(Vector2 from, float distance)
         {
             NpcIncident best = null;
-            float distance = NpcTuning.CrowdRadius;
             foreach (var item in incidents)
             {
                 if (item.Resolved || item.Call) continue;

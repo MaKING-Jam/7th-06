@@ -7,7 +7,7 @@ namespace MakingJam.NPC
     public sealed class NpcView : MonoBehaviour
     {
         NpcAgent agent;
-        SpriteRenderer cone, gauge, track, body;
+        SpriteRenderer cone, gauge, track, body, dispatchShadow;
         [Tooltip("-1이면 생성 순서에 따라 주민 7종을 돌아가며 쓴다.")]
         [SerializeField] int skinIndex = -1;
         static int nextSkin;
@@ -91,17 +91,18 @@ namespace MakingJam.NPC
             track.color = new Color(0, 0, 0, .35f);
             track.transform.localPosition = Vector3.up * head;
             gauge = Part("Suspicion", pixel, 3001);
-            BuildIcons(head);
+            BuildIcons();
         }
 
         // ---- 머리 위 표시 (프로토타입 규칙) ----
         // 주민: 의심이 있으면 게이지, 행동 중인 나대용을 보고 있으면 그 위에 ?(60 넘으면 !).
         //       목격 후 신고하러 가는 동안은 게이지 없이 ! 와 정의로까지 빨간 점선.
-        // 정의로: 머리 위 경광등이 깜빡이고, 의심이 있으면 그 위에 게이지.
-        static Sprite alertIcon, questionIcon, beaconRed, beaconBlue;
+        // 정의로: 사고 출동 중에만 빨간 교통봉을 든다.
+        static Sprite alertIcon, questionIcon;
         static Material dashMaterial;
         static NpcDirector director;
-        SpriteRenderer icon, beacon;
+        SpriteRenderer icon;
+        Sprite[] dispatchRun, dispatchWalk, dispatchIdle;
         LineRenderer reportLine;
         Sprite shownIcon;
         float iconSince;
@@ -126,8 +127,8 @@ namespace MakingJam.NPC
         static bool At(string[] glyph, int x, int y) =>
             glyph != null && y < glyph.Length && x < glyph[y].Length && glyph[y][x] == '#';
 
-        // 바나나 껍질처럼 코드 픽셀로 그린다. 남색 테두리 원(또는 둥근 네모) 안에 글자를 찍는다.
-        static Sprite PixelSprite(bool round, Color fill, string[] glyph, Color mark)
+        // 바나나 껍질처럼 코드 픽셀로 그린다. 남색 테두리 원 안에 글자를 찍는다.
+        static Sprite PixelSprite(Color fill, string[] glyph, Color mark)
         {
             const int n = 16;
             var texture = new Texture2D(n, n, TextureFormat.RGBA32, false)
@@ -136,14 +137,10 @@ namespace MakingJam.NPC
             for (int x = 0; x < n; x++)
             {
                 float dx = x + .5f - n / 2f, dy = y + .5f - n / 2f;
-                // 둥근 네모는 모서리 2px만 깎는다.
-                float corner = Mathf.Max(0, Mathf.Abs(dx) - 5) + Mathf.Max(0, Mathf.Abs(dy) - 5);
-                float edge = round ? Mathf.Sqrt(dx * dx + dy * dy) : Mathf.Max(Mathf.Max(Mathf.Abs(dx), Mathf.Abs(dy)), corner + 5);
+                float edge = Mathf.Sqrt(dx * dx + dy * dy);
                 int row = n - 1 - y; // 문자열은 위에서부터
                 Color c = edge > 8 ? Color.clear : edge > 6.9f ? Outline : fill;
                 if (c == fill && At(glyph, x, row)) c = mark;
-                // 경광등 왼쪽 위 흰 반사광
-                if (!round && c == fill && x >= 2 && x <= 4 && row >= 3 && row <= 7) c = Color.white;
                 texture.SetPixel(x, y, c);
             }
             texture.Apply(false, true);
@@ -154,10 +151,8 @@ namespace MakingJam.NPC
         {
             if (alertIcon) return;
             var red = new Color(.97f, .28f, .35f);
-            alertIcon = PixelSprite(true, red, AlertGlyph, Color.white);
-            questionIcon = PixelSprite(true, new Color(1f, .82f, .2f), QuestionGlyph, Outline);
-            beaconRed = PixelSprite(false, red, null, Color.white);
-            beaconBlue = PixelSprite(false, new Color(.27f, .5f, 1f), null, Color.white);
+            alertIcon = PixelSprite(red, AlertGlyph, Color.white);
+            questionIcon = PixelSprite(new Color(1f, .82f, .2f), QuestionGlyph, Outline);
         }
 
         // 점선: 9px 칠하고 7px 비운다(프로토타입 스크린샷 기준). 셰이더는 스프라이트와 같은 것(렌더 파이프라인 기본)을 쓴다.
@@ -175,19 +170,56 @@ namespace MakingJam.NPC
             return dashMaterial;
         }
 
-        void BuildIcons(float head)
+        // 시트 너비가 열 수로 나누어떨어지지 않아 각 경계를 독립적으로 반올림한다.
+        static Sprite[] DispatchFrames(string name, int columns)
+        {
+            var sheet = Resources.Load<Texture2D>(name);
+            if (!sheet) return null;
+            var frames = new Sprite[3 * columns];
+            for (int row = 0; row < 3; row++)
+            for (int col = 0; col < columns; col++)
+            {
+                int left = Mathf.RoundToInt(sheet.width * col / (float)columns);
+                int right = Mathf.RoundToInt(sheet.width * (col + 1) / (float)columns);
+                int bottom = Mathf.RoundToInt(sheet.height * (2 - row) / 3f);
+                int top = Mathf.RoundToInt(sheet.height * (3 - row) / 3f);
+                var rect = Rect.MinMaxRect(left, bottom, right, top);
+                frames[row * columns + col] = Sprite.Create(sheet, rect, new Vector2(.5f, .02f),
+                    rect.height * .6f, 0, SpriteMeshType.FullRect);
+            }
+            return frames;
+        }
+
+        void BuildDispatchShadow()
+        {
+            const int size = 64;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
+                { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                var p = new Vector2(x + .5f, y + .5f) * (2f / size) - Vector2.one;
+                texture.SetPixel(x, y, new Color(1, 1, 1, Mathf.SmoothStep(1, 0, p.sqrMagnitude)));
+            }
+            texture.Apply(false, true);
+            var sprite = Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one * .5f, size);
+            dispatchShadow = Part("Dispatch shadow", sprite, -790);
+            dispatchShadow.transform.localScale = new Vector3(1.65f, .55f, 1);
+            dispatchShadow.enabled = false;
+        }
+
+        void BuildIcons()
         {
             BuildArt();
-            // 프로토타입 크기: 아이콘 28px, 경광등 30px (1유닛 = 60.33px).
+            // 주민 상태 아이콘 28px.
             icon = Part("Status icon", alertIcon, 3010);
             icon.enabled = false;
             if (agent.IsOfficer)
             {
-                beacon = Part("Beacon", beaconRed, 3010);
-                beacon.transform.localPosition = Vector3.up * (head + NpcTuning.Px(4));
-                beacon.transform.localScale = Vector3.one * NpcTuning.Px(30);
-                // 정의로의 게이지는 경광등 위에 둔다.
-                track.transform.localPosition = Vector3.up * (head + NpcTuning.Px(26));
+                BuildDispatchShadow();
+                dispatchRun = DispatchFrames("uiro_dispatch_run", 4);
+                dispatchWalk = DispatchFrames("uiro_dispatch_walk", 4);
+                dispatchIdle = DispatchFrames("uiro_dispatch_idle", 2);
                 return;
             }
             reportLine = new GameObject("Report line").AddComponent<LineRenderer>();
@@ -205,8 +237,6 @@ namespace MakingJam.NPC
         void UpdateIcons(PatrolBrain brain, float ratio)
         {
             if (!director) director = FindAnyObjectByType<NpcDirector>();
-            if (beacon)
-                beacon.sprite = Mathf.FloorToInt(Time.time * 3) % 2 == 0 ? beaconRed : beaconBlue;
             Sprite next = null;
             if (!agent.IsOfficer)
             {
@@ -255,7 +285,20 @@ namespace MakingJam.NPC
             cone.color = new Color(tint.r, tint.g, tint.b, brain.SeesPlayer ? .34f : 0.22f);
             if (!agent.IsOfficer && brain.SeesPlayer && ratio > 0) cone.color = new Color(1, .3f, .2f, .34f);
             cone.transform.right = brain.Facing;
-            if (brain.State == NpcState.Responding || brain.Pursuing) cone.color = new Color(1f, .25f, .18f, .32f);
+            if (brain.Pursuing) cone.color = new Color(1f, .25f, .18f, .32f);
+            if (dispatchShadow)
+            {
+                dispatchShadow.enabled = brain.State == NpcState.Responding;
+                if (dispatchShadow.enabled)
+                {
+                    // 발밑 반사광과 시야 부채꼴을 같은 주기로 바꾼다.
+                    float phase = .5f + .5f * Mathf.Sin((director ? director.Now : Time.time) * Mathf.PI * 3);
+                    Color light = Color.Lerp(new Color(1f, .04f, .08f), new Color(.03f, .36f, 1f),
+                        Mathf.SmoothStep(0, 1, phase));
+                    dispatchShadow.color = new Color(light.r, light.g, light.b, .78f);
+                    cone.color = new Color(light.r, light.g, light.b, .32f);
+                }
+            }
             // 게이지: 의심 1 초과일 때만. 신고하러 가는 주민은 ! 만 보인다. 35·70에서 노랑→주황→빨강.
             bool showGauge = brain.Suspicion > 1 && !brain.Incapacitated &&
                              (agent.IsOfficer || brain.State == NpcState.Patrol);
@@ -310,6 +353,12 @@ namespace MakingJam.NPC
                     frame = agent.Applauding && skin.clap.Length > 0 ? Frame(skin.clap, 6) : Frame(skin.idle, 2, row, 2);
                     break;
                 case NpcState.Responding:
+                    bool approaching = director && director.OfficerTarget != null &&
+                        Vector2.Distance(brain.Position, director.OfficerTarget.OfficerSpot) < 1.2f;
+                    frame = !moving ? Frame(dispatchIdle, 2, row, 2) :
+                        approaching ? Frame(dispatchWalk, 9, row, 4) : Frame(dispatchRun, 11, row, 4);
+                    if (!frame) frame = Frame(skin.run, 11, row, 4);
+                    break;
                 case NpcState.Chasing:
                     frame = skin.run.Length >= 12 ? Frame(skin.run, 11, row, 4) : Frame(skin.walk, 11, row, 4);
                     break;
@@ -335,8 +384,21 @@ namespace MakingJam.NPC
             body.sortingOrder = Mathf.RoundToInt(-transform.position.y * 100);
         }
 
+        static void ReleaseFrames(Sprite[] frames)
+        {
+            if (frames != null) foreach (var sprite in frames) Destroy(sprite);
+        }
+
         void OnDestroy()
         {
+            if (dispatchShadow && dispatchShadow.sprite)
+            {
+                Destroy(dispatchShadow.sprite.texture);
+                Destroy(dispatchShadow.sprite);
+            }
+            ReleaseFrames(dispatchRun);
+            ReleaseFrames(dispatchWalk);
+            ReleaseFrames(dispatchIdle);
             Destroy(pixel);
             Destroy(sector);
             Destroy(mask);

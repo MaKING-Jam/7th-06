@@ -25,6 +25,7 @@ namespace MakingJam.NPC
             for (int i = 0; i < 10; i++) Step(visitor);
             Require(visitor.Position.x > .9f, "prioritize armed quest");
             CheckCrowd();
+            CheckLiveFeedback();
             CheckChaseAndVisits();
             CheckInspection();
             CheckSlip();
@@ -115,6 +116,44 @@ namespace MakingJam.NPC
                 }
                 Require(visited == 15, "all waypoints");
             }
+        }
+
+        static void CheckLiveFeedback()
+        {
+            var root = new GameObject("NPC checks");
+            try
+            {
+                var director = root.AddComponent<NpcDirector>();
+                var citizen = new GameObject("Resident");
+                citizen.transform.SetParent(root.transform);
+                var actor = citizen.AddComponent<NpcAgent>();
+                actor.SetRoute();
+                var player = new GameObject("Player").transform;
+                player.SetParent(root.transform);
+                player.position = Vector2.right;
+                director.Bind(player, null, actor);
+                director.SetInstalling(true);
+                director.StepSimulation(.05f);
+                Require(director.ObserverCount == 1, "visible setup");
+                director.SetInstalling(false);
+                Require(director.ObserverCount == 0, "cancel warning");
+                director.ResetRound();
+                director.BeginIncident(NpcQuest.Cat, Vector2.left * 14, null);
+                var near = director.BeginIncident(NpcQuest.Ladder, Vector2.right * 11, null);
+                director.UseMegaphone(Vector2.zero, 5, 22);
+                Require(actor.Brain.Focus == near.Position && actor.Brain.Suspicion == 0, "nearest rescue");
+                for (int i = 0; i < 30; i++) director.StepSimulation(.1f);
+                Require(Mathf.Abs(actor.Brain.Suspicion - 11) < .01f, "half horn gain");
+                for (int i = 0; i < 30; i++) director.StepSimulation(.1f);
+                Require(Mathf.Abs(actor.Brain.Suspicion - 22) < .01f, "full horn gain");
+                director.ResetRound();
+                director.UseMegaphone(actor.Brain.Position, 5, 22);
+                Require(actor.Brain.Focus == actor.Brain.Position, "fallback to caller");
+                director.ResetRound();
+                director.StepSimulation(.1f);
+                Require(actor.Brain.Suspicion == 0, "clear horn on reset");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
         }
 
         static void CheckWitness()

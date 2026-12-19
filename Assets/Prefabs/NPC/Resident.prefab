@@ -99,7 +99,7 @@ GameObject:
   - component: {fileID: 178293412547516760}
   m_Layer: 0
   m_Name: Resident
-  m_TagString: Untagged
+  m_TagString: NPC
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -130,8 +130,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: ad8494b1d91a92f468560219158132d5, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
   officer: 0
   speed: 1.2
   hurrySpeed: 4.5
@@ -154,8 +154,8 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e48c0332f0a0e8b45bf4fff17fb1f6cf, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!58 &5709256059867027674
 CircleCollider2D:
   m_ObjectHideFlags: 0

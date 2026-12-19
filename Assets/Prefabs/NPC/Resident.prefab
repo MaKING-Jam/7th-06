@@ -133,13 +133,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   officer: 0
-  speed: 1.2
-  hurrySpeed: 4.5
   maxPause: 0.6
-  range: 2.6
-  angle: 60
-  suspicionPerSecond: 100
-  decay: 12
   walls:
     serializedVersion: 2
     m_Bits: 0
@@ -156,6 +150,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: e48c0332f0a0e8b45bf4fff17fb1f6cf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  skinIndex: -1
 --- !u!58 &5709256059867027674
 CircleCollider2D:
   m_ObjectHideFlags: 0

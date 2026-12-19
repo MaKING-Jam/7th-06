@@ -23,6 +23,7 @@ namespace MakingJam.NPC
             public Vector2 Site;
             public float Repeat = 1;
             public NpcIncident Incident;
+            public TrapInstall Installer;
             public float ReadyAt;
             public float EvidenceExpires;
             public bool Inspected;
@@ -76,7 +77,7 @@ namespace MakingJam.NPC
                 int index = i;
                 var trap = traps[i] = stops[i].GetComponent<TrapController>();
                 var quest = (NpcQuest)(i + 1);
-                var install = trap.GetComponent<TrapInstall>();
+                var install = slots[i + 1].Installer = trap.GetComponent<TrapInstall>();
                 var solve = trap.GetComponent<TrapSolve>();
                 install.Begin = () => TryPlace(quest);
                 install.Finish = ok => FinishPlacement(quest, trap.transform.position, ok);
@@ -113,7 +114,7 @@ namespace MakingJam.NPC
             if (megaphone) megaphone.Used -= Call;
         }
 
-        void Show(string text) { Message = text; MessageUntil = Time.time + 2.5f; }
+        void Show(string text) { Message = text; MessageUntil = Time.time + 1.9f; }
 
         void OnRound(Round round)
         {
@@ -165,7 +166,7 @@ namespace MakingJam.NPC
         {
             trap.GetComponent<TrapSolve>().Cancel();
             trap.currentState = TrapController.state.Init;
-            if(trap.Text_Space != null) trap.Text_Space.SetActive(trap.isInteractable);
+            if (trap.Text_Space != null) trap.Text_Space.SetActive(false);
             trap.Slider.SetActive(false);
         }
 
@@ -197,14 +198,47 @@ namespace MakingJam.NPC
         {
             director.UseMegaphone(origin, NpcTuning.MegaphoneRadius, NpcTuning.MegaphoneResident,
                 NpcTuning.MegaphoneOfficer);
-            Show("확성기 · 주변 주민을 내 쪽으로! (의심 +22)");
+            Show("주민 호출 · 의심 +22");
         }
+
+        // Space 입력과 하단 안내가 같은 대상을 고른다. 진행 중인 동작은 완료 전까지 유지한다.
+        NpcQuest? SpaceTarget()
+        {
+            if (solving.HasValue) return solving;
+            if (director.Installing) return director.ActionQuest;
+            var evidence = EvidenceInReach();
+            if (evidence.HasValue) return evidence;
+
+            NpcQuest? best = null;
+            int priority = 0;
+            float nearest = float.PositiveInfinity;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                var slot = slots[i];
+                if (slot.Phase == Phase.Evidence || slot.Phase == Phase.Slipping) continue;
+                if (i == 0 && slot.Phase != Phase.Incident) continue;
+                if (i > 0 && (!traps[i - 1] || !traps[i - 1].isInteractable)) continue;
+                float distance = Vector2.Distance(player.transform.position, InteractionPoint(i));
+                if (i == 0 && distance > NpcTuning.RescueRange) continue;
+                int rank = slot.Phase == Phase.Incident ? 3 :
+                    slot.Phase == Phase.Idle && slot.ReadyAt <= director.Now ? 2 : 1;
+                if (rank < priority || (rank == priority && distance >= nearest)) continue;
+                priority = rank;
+                nearest = distance;
+                best = (NpcQuest)i;
+            }
+            return best;
+        }
+
+        Vector2 InteractionPoint(int i) => i == 0 || slots[i].Phase == Phase.Evidence
+            ? slots[i].Site : (Vector2)traps[i - 1].transform.position;
 
         bool TryPlace(NpcQuest quest)
         {
             if (!Playing || !player.CanAct || solving.HasValue || cleaning.HasValue) return false;
             var slot = slots[(int)quest];
             if (slot.Phase == Phase.Evidence) { Show("증거부터 치워야 해요"); return false; }
+            if (quest != NpcQuest.Banana && SpaceTarget() != quest) return false;
             bool relocate = quest == NpcQuest.Banana && slot.Phase == Phase.Placed && director.TrapArmed;
             if (slot.Phase != Phase.Idle && !relocate) return false;
             float wait = slot.ReadyAt - director.Now;
@@ -266,8 +300,7 @@ namespace MakingJam.NPC
                 waitForSpaceRelease = true;
                 director.PrioritizeStop((int)quest - 1);
             }
-            Show(quest == NpcQuest.Banana ? "바나나 설치 · 주민이 밟으면 사고 발생"
-                : "설치 완료 · 주민이 지나가길 기다리는 중");
+            Show($"{DeviceNames[(int)quest]} 설치 완료");
         }
 
         bool TryCatch(int i, NpcAgent actor)
@@ -283,7 +316,6 @@ namespace MakingJam.NPC
             var trap = traps[index];
             if (!trap || trap.currentState != TrapController.state.Installed || !TryCatch(index, actor)) return;
             trap.CompleteState();
-            if (trap.Text_Space != null) trap.Text_Space.SetActive(trap.isInteractable);
         }
 
         void OnBananaHit(NpcAgent victim)
@@ -306,8 +338,7 @@ namespace MakingJam.NPC
             slot.Phase = Phase.Incident;
             slot.Incident = incident;
             slot.Site = incident.Position;
-            Show(incident.Quest == NpcQuest.Banana ? "바나나 사고! 정의로보다 먼저 Space로 구출" :
-                "사고 발생! 정의로보다 먼저 Space로 구출");
+            Show($"{DeviceNames[(int)incident.Quest]} 사고! Space로 구출");
         }
 
         bool StartRescue(NpcQuest quest)
@@ -315,6 +346,7 @@ namespace MakingJam.NPC
             var slot = slots[(int)quest];
             if (!Playing || slot.Phase != Phase.Incident || slot.Incident == null || slot.Incident.Resolved ||
                 solving.HasValue || cleaning.HasValue || !player.CanAct) return false;
+            if (SpaceTarget() != quest) return false;
             solving = quest;
             player.SetMinigame(true);
             director.Frozen = true;
@@ -333,7 +365,7 @@ namespace MakingJam.NPC
             if (slot.Incident != incident) return;
             if (solving == incident.Quest) EndMinigame();
             LeaveEvidence(incident.Quest, false, 0);
-            Show("아무도 구하지 않아 주민이 혼자 일어났습니다");
+            Show("주민이 스스로 일어났어요");
         }
 
         // 먼저 끝난 결과만 관객을 가진다. 늦게 들어온 미니게임 콜백은 다시 점수를 내지 못한다.
@@ -349,8 +381,8 @@ namespace MakingJam.NPC
             if (solving == quest) EndMinigame();
             director.ResolveIncident(incident, true, result == Outcome.Player);
             LeaveEvidence(quest, true, result == Outcome.Officer ? NpcTuning.OfficerRescueWait : NpcTuning.PlayerRescueWait);
-            Show(result == Outcome.Officer ? $"정의로가 먼저 구출! 관객 {audience}명의 박수는 정의로에게" :
-                result == Outcome.Player ? $"구출 성공! 관객 {audience}명 · 박수 ×{factor:0.##}" :
+            Show(result == Outcome.Officer ? $"정의로 구출 성공 · 관객 {audience}명" :
+                result == Outcome.Player ? $"구출! 관객 {audience}명 · 박수 ×{factor:0.##}" :
                 $"아슬아슬 구출 · 관객 {audience}명");
             RescueEnded?.Invoke(quest, result, audience, factor);
         }
@@ -472,7 +504,7 @@ namespace MakingJam.NPC
                     var quest = cleaning.Value;
                     cleanupProgress = 0;
                     ClearEvidence(quest);
-                    Show("증거를 치웠습니다 · 20초 뒤 다시 사용 가능");
+                    Show("증거 제거 · 20초 후 재사용");
                 }
             }
             else cleanupProgress = Mathf.Max(0, cleanupProgress - Time.deltaTime / NpcTuning.CleanupSeconds);

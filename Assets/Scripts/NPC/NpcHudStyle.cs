@@ -24,7 +24,7 @@ namespace MakingJam.NPC
         const int PanelSize = 24, PanelCut = 5, PanelLine = 3, PanelBorder = 9;
         const int NoteFontSize = 14, NotePaddingY = 11, NoteGap = 6;
         const int NoteHeight = NoteFontSize + 2 * NotePaddingY;
-        static GUIStyle paperStyle, warnStyle, plateStyle, trackStyle, fillStyle;
+        static GUIStyle toastStyle, paperStyle, warnStyle, plateStyle, setupStyle, cleanupStyle;
         GUIStyle panelText;
 
         static Texture2D ChamferTexture(Color fill, Color line)
@@ -48,24 +48,6 @@ namespace MakingJam.NPC
             return texture;
         }
 
-        static Texture2D RoundTexture(Color fill, int size, float radius)
-        {
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false)
-                { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.DontSave };
-            float h = size / 2f - .5f;
-            for (int y = 0; y < size; y++)
-            for (int x = 0; x < size; x++)
-            {
-                var q = new Vector2(Mathf.Abs(x + .5f - size / 2f), Mathf.Abs(y + .5f - size / 2f)) - Vector2.one * (h - radius);
-                float d = Vector2.Max(q, Vector2.zero).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0) - radius;
-                var c = fill;
-                c.a *= 1 - Mathf.Clamp01(d + .5f);
-                texture.SetPixel(x, y, c);
-            }
-            texture.Apply(false, true);
-            return texture;
-        }
-
         static GUIStyle SliceStyle(Texture2D texture, int border) => new GUIStyle
         {
             normal = { background = texture },
@@ -76,11 +58,13 @@ namespace MakingJam.NPC
         {
             if (paperStyle == null || !paperStyle.normal.background)
             {
+                toastStyle = SliceStyle(ChamferTexture(new Color32(19, 33, 63, 218),
+                    new Color32(19, 33, 63, 218)), PanelBorder);
                 paperStyle = SliceStyle(ChamferTexture(PaperFill, Outline), PanelBorder);
                 warnStyle = SliceStyle(ChamferTexture(WarnFill, Outline), PanelBorder);
                 plateStyle = SliceStyle(ChamferTexture(PlateFill, Outline), PanelBorder);
-                trackStyle = SliceStyle(RoundTexture(Outline, 12, 5), 6);
-                fillStyle = SliceStyle(RoundTexture(Color.white, 8, 3), 3);
+                setupStyle = SliceStyle(ChamferTexture(Color.Lerp(PaperFill, BarGold, .75f), Outline), PanelBorder);
+                cleanupStyle = SliceStyle(ChamferTexture(Color.Lerp(PaperFill, BarMint, .55f), Outline), PanelBorder);
             }
             panelText ??= new GUIStyle(caption) { fontStyle = FontStyle.Bold, padding = new RectOffset() };
         }
@@ -107,20 +91,62 @@ namespace MakingJam.NPC
             Fill(new Rect(area.xMax - 9, y, 3, 3), Rivet);
         }
 
+        const int HintPadding = 7;
+
+        // 미니맵 위의 알림은 내용 너비만큼만 그린다. 위험 상태는 일반 알림과 색으로 구분한다.
+        float Toast(float right, float bottom, string text, bool warning, float alpha = 1f)
+        {
+            EnsureStyles();
+            // 실제 표시할 픽셀 크기로 측정해야 한글이 두 번째 줄로 밀리지 않는다.
+            float sx = Screen.width / Width, sy = Screen.height / Height;
+            panelText.fontSize = Mathf.Max(1, Mathf.RoundToInt(12 * sy));
+            panelText.wordWrap = false;
+            var content = new GUIContent(text);
+            float desired = Mathf.Ceil(panelText.CalcSize(content).x) + 4;
+            float pixels = Mathf.Min(232 * sx, desired);
+            panelText.wordWrap = desired > pixels;
+            float width = pixels / sx;
+            float height = Mathf.Max(24, Mathf.Ceil(panelText.CalcHeight(content, pixels)) / sy + 8);
+            var area = new Rect(right - width - 27, bottom - height, width + 27, height);
+            var previous = GUI.color;
+            GUI.color = new Color(1, 1, 1, alpha);
+            toastStyle.Draw(area, false, false, false, false);
+            var accent = warning ? Coral : Gold;
+            accent.a = alpha;
+            Fill(new Rect(area.x + 8, area.center.y - 4, 3, 8), accent);
+            panelText.normal.textColor = new Color(1, .98f, .92f, alpha);
+            var matrix = GUI.matrix;
+            GUI.matrix = Matrix4x4.identity;
+            panelText.Draw(new Rect(Mathf.Round((area.x + 17) * sx), Mathf.Round(area.y * sy),
+                pixels, Mathf.Ceil(height * sy)), content, false, false, false, false);
+            GUI.matrix = matrix;
+            GUI.color = previous;
+            return area.y - 3;
+        }
+
         // 글자 길이에 맞춘 판. center를 기준으로 가운데 정렬하고 화면 밖으로 나가지 않게 한다.
-        Rect Note(float centerX, float y, string text, Tone tone, float maxWidth = 460, int size = NoteFontSize)
+        Rect Note(float centerX, float y, string text, Tone tone, float maxWidth = 460, int size = NoteFontSize, float progress = 0f, bool compact = false, bool nearTarget = false)
         {
             EnsureStyles();
             panelText.fontSize = size;
             var content = new GUIContent(text);
-            float paddingX = tone == Tone.Plate ? 24 : 18;
+            float paddingX = compact ? 11 : tone == Tone.Plate ? 24 : 18;
             float naturalWidth = Mathf.Ceil(panelText.CalcSize(content).x);
             float textWidth = Mathf.Min(naturalWidth, maxWidth - 2 * paddingX);
             panelText.wordWrap = textWidth < naturalWidth;
             float width = textWidth + 2 * paddingX;
-            float height = (panelText.wordWrap ? panelText.CalcHeight(content, textWidth) : size) + 2 * NotePaddingY;
+            float height = (panelText.wordWrap ? panelText.CalcHeight(content, textWidth) : size) + 2 * (compact ? HintPadding : NotePaddingY);
             var area = new Rect(Mathf.Clamp(centerX - width / 2, 4, Width - width - 4), y, width, height);
+            if (nearTarget) area = PlaceHint(area, new Vector2(centerX, y));
             Panel(area, tone);
+            if (progress > 0 && Event.current.type == EventType.Repaint)
+            {
+                // Clip the full panel so the corners stay fixed as the fill advances.
+                GUI.BeginGroup(new Rect(area.x, area.y, width * Mathf.Clamp01(progress), height));
+                var style = tone == Tone.Good ? cleanupStyle : setupStyle;
+                style.Draw(new Rect(0, 0, width, height), false, false, false, false);
+                GUI.EndGroup();
+            }
             panelText.normal.textColor = InkOf(tone);
             CrispLabel(new Rect(area.x + paddingX, area.y, textWidth, area.height), content, panelText);
             return area;
@@ -145,23 +171,6 @@ namespace MakingJam.NPC
             GUI.matrix = matrix;
             style.fontSize = size;
             style.clipping = clipping;
-        }
-
-        // HUD의 박수 게이지처럼 남색 둥근 홈 안에 색 막대를 채운다.
-        void Bar(float x, float y, float width, float progress, Color color)
-        {
-            if (Event.current.type != EventType.Repaint) return;
-            EnsureStyles();
-            x = Mathf.Clamp(x, 0, Width - width);
-            var track = new Rect(x, y, width, 12);
-            trackStyle.Draw(track, false, false, false, false);
-            float fill = (width - 6) * Mathf.Clamp01(progress);
-            if (fill < 1) return;
-            GUI.color = color;
-            var bar = new Rect(x + 3, y + 3, fill, 6);
-            if (fill >= 6) fillStyle.Draw(bar, false, false, false, false);
-            else GUI.DrawTexture(bar, Texture2D.whiteTexture);
-            GUI.color = Color.white;
         }
 
         // 이름표: 흰 테두리를 두른 굵은 글자(프로토타입의 외곽선 글자).

@@ -65,7 +65,7 @@ public class TrapController : MonoBehaviour
 
             if(currentState == state.Init || currentState == state.Caught)
             {
-                if (Text_Space != null) Text_Space.SetActive(true);
+                if (TryCatchResident == null && Text_Space != null) Text_Space.SetActive(true);
             }
         }
 
@@ -76,7 +76,7 @@ public class TrapController : MonoBehaviour
             {
                 CompleteState();
 
-                if (Text_Space != null) Text_Space.SetActive(isInteractable);
+                if (TryCatchResident == null && Text_Space != null) Text_Space.SetActive(isInteractable);
             }
         }
     }

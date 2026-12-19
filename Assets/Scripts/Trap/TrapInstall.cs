@@ -12,6 +12,7 @@ public class TrapInstall : MonoBehaviour
     bool placing;
     Slider progress;
     float elapsed;
+    public float Progress => placing ? Mathf.Clamp01(elapsed / installSeconds) : 0f;
 
     void Awake() => progress = trap.Slider.GetComponent<Slider>();
 
@@ -38,7 +39,7 @@ public class TrapInstall : MonoBehaviour
             if (Begin != null && !Begin()) return;
             placing = true;
             elapsed = progress.value = 0f;
-            trap.Slider.SetActive(true);
+            if (Begin == null) trap.Slider.SetActive(true);
         }
         else if (placing)
         {

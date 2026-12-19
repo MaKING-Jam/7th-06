@@ -45,8 +45,8 @@ namespace MakingJam.NPC
                 float x = i % size + .5f - size / 2f, y = i / size + .5f - size / 2f;
                 float r = Mathf.Sqrt(x * x + y * y);
                 float edge = Mathf.Clamp01(1 - Mathf.Abs(r - (size / 2f - 3)) / 2.5f);
-                float inside = r < size / 2f - 3 ? .16f : 0;
-                data[i] = new Color32(255, 214, 82, (byte)(255 * Mathf.Max(edge, inside)));
+                float inside = r < size / 2f - 3 ? .055f : 0;
+                data[i] = new Color32(255, 205, 123, (byte)(255 * Mathf.Max(edge * .76f, inside)));
             }
             texture.SetPixels32(data);
             texture.Apply(false, true);
@@ -244,17 +244,19 @@ namespace MakingJam.NPC
         }
 
         // 지도, 표식, 야간 시야에 같은 배율을 적용하고 아이템 카드와 아래 여백을 맞춘다.
+        const float MapScale = 2.2f;
+
         void DrawCornerMap()
         {
             if (Event.current.type != EventType.Repaint) return;
             var previous = GUI.matrix;
-            float scale = HudScale * 2.2f;
+            float scale = HudScale * MapScale;
             var origin = new Vector3(Screen.width - Side * HudScale - (MapArea.width + 6) * scale,
                 Screen.height - Bottom * HudScale - (MapArea.height + 6) * scale, 0);
             // 테두리 판은 다른 HUD 판과 선 굵기가 같도록 HUD 배율로 그린다.
             GUI.matrix = Matrix4x4.Scale(new Vector3(HudScale, HudScale, 1));
-            Panel(new Rect(origin.x / HudScale + (MapArea.x - 6) * 2.2f, origin.y / HudScale + (MapArea.y - 6) * 2.2f,
-                (MapArea.width + 12) * 2.2f, (MapArea.height + 12) * 2.2f), Tone.Info);
+            Panel(new Rect(origin.x / HudScale + (MapArea.x - 6) * MapScale, origin.y / HudScale + (MapArea.y - 6) * MapScale,
+                (MapArea.width + 12) * MapScale, (MapArea.height + 12) * MapScale), Tone.Info);
             GUI.matrix = Matrix4x4.TRS(origin, Quaternion.identity, new Vector3(scale, scale, 1));
             DrawMap();
             GUI.matrix = previous;
@@ -327,19 +329,27 @@ namespace MakingJam.NPC
         }
 
         GUIStyle nameStyle;
+        Rect heroBounds, officerBounds, inspectionBounds;
+
+        static Rect ActorBounds(Vector2 feet, Vector2 label) =>
+            Rect.MinMaxRect(feet.x - 40, Mathf.Min(feet.y - 76, label.y - 4),
+                feet.x + 40, Mathf.Max(feet.y, label.y + 26));
+
         void NameAt(Vector2 feet, string text, Color color)
         {
             nameStyle ??= new GUIStyle(caption) { fontStyle = FontStyle.Bold, fontSize = 15 };
             Outlined(new Rect(feet.x - 40, feet.y + 1, 80, 21), text, nameStyle, color, CreamText);
         }
 
-        void DrawActors(Camera cam)
+        void DrawActors(Camera cam, NpcQuest? target)
         {
             // 주민의 의심·신고·기절은 NpcView의 게이지·아이콘·기절 그림이 보여 준다.
             var officer = director.Officer;
             var hero = ScreenPoint(cam, player.transform.position);
             var pos = ScreenPoint(cam, officer.transform.position);
+            var heroFeet = hero;
             var policeLabel = pos;
+            officerBounds = inspectionBounds = default;
             bool visible = OnScreen(cam, officer.transform.position) && VisibleAtNight(officer.transform.position);
             // 두 사람이 겹치면 뒤쪽 인물의 이름만 머리 위로 옮긴다.
             if (visible && Mathf.Abs(hero.x - pos.x) < 56 && Mathf.Abs(hero.y - pos.y) < 88)
@@ -348,11 +358,21 @@ namespace MakingJam.NPC
                 if (hero.y <= pos.y) hero.y -= lift;
                 else policeLabel.y -= lift;
             }
+            if (target.HasValue)
+            {
+                Vector2 marker = ScreenPoint(cam, InteractionPoint((int)target.Value));
+                if (Mathf.Abs(marker.x - hero.x) < 56 && Mathf.Abs(marker.y - hero.y - 11) < 28)
+                    hero.y = marker.y + 18;
+                if (Mathf.Abs(marker.x - policeLabel.x) < 56 && Mathf.Abs(marker.y - policeLabel.y - 11) < 28)
+                    policeLabel.y = marker.y - 98;
+            }
+            heroBounds = ActorBounds(heroFeet, hero);
             NameAt(hero, "나대용", new Color(.93f, .035f, .055f));
             if (!visible) return;
+            officerBounds = ActorBounds(pos, policeLabel);
             NameAt(policeLabel, "정의로", new Color(.025f, .27f, .95f));
             if (officer.Brain.Examining && director.Inspecting.HasValue)
-                Note(pos.x, pos.y - 134, "조사 중…", Tone.Plate, 132, 13);
+                inspectionBounds = Note(pos.x, pos.y - 112, "조사 중", Tone.Plate, 100, 12, compact: true);
         }
 
 
@@ -401,7 +421,63 @@ namespace MakingJam.NPC
             GUI.color = Color.white;
         }
 
-        // 장치 위 상태 말풍선: Space 꾹 · 지나가길 기다리는 중 · 쿨타임 · 증거부터 치워야 해요
+        // 발밑 중앙은 비워 두고 네 모서리만 표시한다.
+        static void GroundMarker(Vector2 point, bool ready = false)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var matrix = GUI.matrix;
+            var tint = GUI.color;
+            Vector2 foot = matrix.MultiplyPoint3x4(point);
+            float scale = Mathf.Min(Screen.width / Width, Screen.height / Height);
+            float halfWidth = Mathf.Round((ready ? 23 : 26) * scale);
+            float halfHeight = Mathf.Round((ready ? 13 : 15) * scale);
+            float stroke = Mathf.Max(2, Mathf.Round((ready ? 4 : 3) * scale));
+            float length = Mathf.Max(4, Mathf.Round(12 * scale));
+            float depth = Mathf.Max(3, Mathf.Round(8 * scale));
+            float edge = Mathf.Max(1, Mathf.Round(1.4f * scale));
+            Color accent = ready ? new Color32(72, 255, 184, 255) : new Color32(255, 212, 84, 255);
+            GUI.matrix = Matrix4x4.identity;
+            for (int i = 0; i < 4; i++)
+            {
+                bool left = (i & 1) == 0, top = (i & 2) == 0;
+                float x = Mathf.Round(foot.x) + (left ? -halfWidth : halfWidth);
+                float y = Mathf.Round(foot.y) + (top ? -halfHeight : halfHeight);
+                var horizontal = new Rect(left ? x : x - length, top ? y : y - stroke, length, stroke);
+                var vertical = new Rect(left ? x : x - stroke, top ? y : y - depth, stroke, depth);
+                // 밝은 길과 어두운 잔디 모두에서 보이도록 남색으로 둘러싼다.
+                Fill(new Rect(horizontal.x - edge, horizontal.y - edge, length + 2 * edge, stroke + 2 * edge), Outline);
+                Fill(new Rect(vertical.x - edge, vertical.y - edge, stroke + 2 * edge, depth + 2 * edge), Outline);
+                Fill(horizontal, accent);
+                Fill(vertical, accent);
+            }
+            GUI.color = tint;
+            GUI.matrix = matrix;
+        }
+
+        // 대상 아래를 먼저 시도하고 이름표, 조사 안내, 고정 HUD를 피한다.
+        Rect PlaceHint(Rect area, Vector2 point)
+        {
+            bool Clear(Rect r) => r.yMin >= 96 && r.yMax <= Height - 12 &&
+                !r.Overlaps(heroBounds) && !r.Overlaps(officerBounds) && !r.Overlaps(inspectionBounds) &&
+                !(r.xMin < 162 && r.yMax > Height - 112) &&
+                !(r.xMax > Width - 290 && r.yMax > Height - 182);
+
+            area.y = Mathf.Max(point.y + 28, heroBounds.yMax + 5);
+            if (Clear(area)) return area;
+            area.y = Mathf.Min(point.y - 88, heroBounds.yMin - 5) - area.height;
+            if (Clear(area)) return area;
+            for (int side = 0; side < 2; side++)
+            {
+                bool left = (point.x > Width / 2) == (side == 0);
+                area.x = left ? Mathf.Min(point.x - 52, heroBounds.xMin - 6) - area.width :
+                    Mathf.Max(point.x + 52, heroBounds.xMax + 6);
+                area.y = Mathf.Clamp(point.y - 48, 100, Height - 184 - area.height);
+                if (area.xMin > 6 && area.xMax < Width - 6 && Clear(area)) return area;
+            }
+            area.center = new Vector2(Width / 2, Height - 40);
+            return area;
+        }
+
         string DeviceHint(int i, out Tone tone)
         {
             var slot = slots[i];
@@ -409,7 +485,7 @@ namespace MakingJam.NPC
             switch (slot.Phase)
             {
                 case Phase.Placed:
-                    return i == 0 ? "밟기를 기다리는 중" : "지나가길 기다리는 중";
+                    return i == 0 ? "밟기 대기 중" : "주민 대기 중";
                 case Phase.Slipping:
                     tone = Tone.Warn;
                     return "미끄러지는 중!";
@@ -426,43 +502,47 @@ namespace MakingJam.NPC
             return wait > 0 ? $"쿨타임 {Mathf.CeilToInt(wait)}초" : "Space 꾹 연출하기";
         }
 
-        void DrawAction(Camera cam)
+        void DrawAction(Camera cam, NpcQuest? target)
         {
             const float laneY = 444;
             const float timingNoteY = laneY - NoteHeight - NoteGap;
-            // 하단 HUD(최대 108) 또는 타이밍 안내판 위에 말풍선 여백을 남긴다.
-            float hintBottom = (timing ? timingNoteY : Height - 108) - NoteGap;
-            if (placingBanana)
-            {
-                Vector2 p = ScreenPoint(cam, bananaPreview);
-                DrawPeel(p, true);
-                Bar(p.x - 45, p.y - 42, 90, (Time.time - startedAt) / BananaSeconds, BarGold);
-            }
+            if (placingBanana) DrawPeel(ScreenPoint(cam, bananaPreview), true);
             for (int i = 0; i < slots.Length; i++)
             {
-                var slot = slots[i];
                 if (i > 0 && !traps[i - 1]) continue;
-                Vector2 world = i == 0 || slot.Phase != Phase.Idle ? slot.Site : (Vector2)traps[i - 1].transform.position;
-                if (!VisibleAtNight(world)) continue;
+                var slot = slots[i];
+                Vector2 world = InteractionPoint(i);
+                if (!VisibleAtNight(world) || !OnScreen(cam, world)) continue;
                 Vector2 p = ScreenPoint(cam, world);
                 if (i == 0 && slot.Phase == Phase.Placed && director.TrapArmed) DrawPeel(p, false);
-                string hint = DeviceHint(i, out var tone);
-                if (hint == null) continue;
-                // 고정 장치는 플레이어가 가까이 있을 때만 '연출하기'를 띄워 화면을 덜 가린다.
-                if (slot.Phase == Phase.Idle &&
-                    Vector2.Distance(player.transform.position, world) > NpcTuning.Px(260)) continue;
-                bool showBar = slot.Phase == Phase.Evidence && cleaning == (NpcQuest)i;
-                const int hintSize = 13;
-                float hintHeight = hintSize + 2 * NotePaddingY + (showBar ? 3 + 12 : 0);
-                float hintY = p.y + 24;
-                if (hintY + hintHeight > hintBottom)
-                    hintY = Mathf.Min(p.y - 24, hintBottom) - hintHeight;
-                var note = Note(p.x, hintY, hint, tone, 216, hintSize);
-                if (showBar)
-                    Bar(note.center.x - 50, note.yMax + 3, 100, cleanupProgress, BarMint);
+                if (timing || placingBanana || target == (NpcQuest)i) continue;
+                if (target.HasValue && (ScreenPoint(cam, InteractionPoint((int)target.Value)) - p).sqrMagnitude < 54 * 54)
+                    continue;
+                if (slot.Phase == Phase.Incident || slot.Phase == Phase.Evidence ||
+                    (i > 0 && slot.Phase == Phase.Idle && slot.ReadyAt <= director.Now &&
+                     Vector2.Distance(player.transform.position, world) <= NpcTuning.Px(260)))
+                    GroundMarker(p);
             }
             if (Night)
                 Shade(new Rect(0, 0, Width, Height), ScreenPoint(cam, player.transform.position), SightSize(cam));
+            if (target.HasValue && !timing && !placingBanana)
+            {
+                int i = (int)target.Value;
+                var slot = slots[i];
+                Vector2 world = InteractionPoint(i);
+                if (VisibleAtNight(world))
+                {
+                    string hint = DeviceHint(i, out var tone);
+                    float progress = cleaning == target ? cleanupProgress :
+                        slot.Installer ? slot.Installer.Progress : 0f;
+                    if (slot.Phase == Phase.Evidence || slot.Phase == Phase.Incident ||
+                        (slot.Phase == Phase.Idle && slot.ReadyAt <= director.Now))
+                        GroundMarker(ScreenPoint(cam, world), ready: true);
+                    Vector2 anchor = ScreenPoint(cam, world);
+                    Note(anchor.x, anchor.y, $"{DeviceNames[i]}  ·  {hint}", tone, 310, 15, progress,
+                        compact: true, nearTarget: true);
+                }
+            }
             if (timing)
             {
                 Note(Width / 2, timingNoteY, "노란 구간에서 Space", Tone.Plate);
@@ -502,29 +582,36 @@ namespace MakingJam.NPC
                     Note(Width / 2, 48, guide, Tone.Plate);
                     return;
                 }
-                DrawActors(cam);
-                DrawAction(cam);
+                var target = SpaceTarget();
+                DrawActors(cam, target);
+                DrawAction(cam, target);
                 DrawCornerMap();
                 DrawPlayHud();
-                if (Time.time < MessageUntil) Note(Width / 2, 124, Message, Tone.Plate, 480);
-                float warningY = Height - 10 - NoteHeight;
-                if (director.ObserverCount > 0 && !director.Frozen)
+                if (Event.current.type != EventType.Repaint) return;
+                bool observed = director.ObserverCount > 0 && !director.Frozen;
+                if (observed)
                 {
                     var red = new Color(1f, .14f, .12f, director.OfficerObserving ? .85f : .55f);
                     Fill(new Rect(0, 0, Width, 4), red);
                     Fill(new Rect(0, Height - 4, Width, 4), red);
                     Fill(new Rect(0, 4, 4, Height - 8), red);
                     Fill(new Rect(Width - 4, 4, 4, Height - 8), red);
-                    string action = director.CleaningEvidence ? "치우는 중" : "연출하는 중";
-                    string who = director.OfficerObserving ? "정의로 포함 " : "";
-                    Note(Width / 2, warningY, $"{who}{director.ObserverCount}명이 지금 보고 있어! ({action})", Tone.Warn, 400);
-                    warningY -= NoteHeight + NoteGap;
                 }
                 int witnesses = 0;
                 foreach (var actor in director.Residents)
                     if (actor && actor.isActiveAndEnabled && actor.Brain.State == NpcState.Witness) witnesses++;
-                if (witnesses > 0)
-                    Note(Width / 2, warningY, $"목격자 {witnesses}명이 정의로에게 가는 중!", Tone.Warn, 400);
+                float right = Width - Side * HudScale * Width / Screen.width;
+                float bottom = Height - (Bottom + (MapArea.height + 12) * MapScale) * HudScale * Height / Screen.height - NoteGap;
+                if (observed || witnesses > 0)
+                {
+                    string watch = observed ? (director.OfficerObserving ? $"정의로 포함 {director.ObserverCount}명 주시 중"
+                        : $"{director.ObserverCount}명 주시 중") : "";
+                    string report = witnesses > 0 ? $"{witnesses}명 신고 중" : "";
+                    string warning = observed && witnesses > 0 ? watch + " · " + report : watch + report;
+                    bottom = Toast(right, bottom, warning, true);
+                }
+                float remaining = MessageUntil - Time.time;
+                if (remaining > 0) Toast(right, bottom, Message, false, Mathf.Clamp01(remaining / .3f));
             }
             finally
             {

@@ -78,9 +78,29 @@ namespace MakingJam.NPC
             HudLabel(new Rect(right + 134, y, 165, 67), Places[row], 26, Color.white);
         }
 
-        void ItemCard(float y, bool banana, string description)
+        void ItemCard(float y, bool banana, string description, float remaining, float duration)
         {
-            Slice(frames, new Rect(89, banana ? 812 : 731, 245, 77), new Rect(Side, y, 245, 77));
+            var source = new Rect(89, banana ? 812 : 731, 245, 77);
+            var card = new Rect(Side, y, source.width, source.height);
+            if (remaining > 0 && duration > 0)
+            {
+                float darkHeight = card.height * Mathf.Clamp01(remaining / duration);
+                GUI.color = new Color(.55f, .58f, .65f);
+                Slice(frames, new Rect(source.x, source.y, source.width, darkHeight),
+                    new Rect(card.x, card.y, card.width, darkHeight));
+                GUI.color = Color.white;
+                source.yMin += darkHeight;
+                card.yMin += darkHeight;
+            }
+            if (card.height > 0) Slice(frames, source, card);
+            if (banana && placingBanana)
+            {
+                float width = card.width * Mathf.Clamp01((Time.time - startedAt) / BananaSeconds);
+                GUI.color = new Color(1f, .78f, .35f);
+                Slice(frames, new Rect(source.x, source.y, width, source.height),
+                    new Rect(card.x, card.y, width, card.height));
+                GUI.color = Color.white;
+            }
             HudLabel(new Rect(Side + 98, y + 13, 26, 24), banana ? "E" : "Q", 17, Color.white);
             HudLabel(new Rect(Side + 136, y + 9, 86, 33), banana ? "바나나" : "확성기", 22, Navy);
             HudLabel(new Rect(Side + 89, y + 36, 148, 29), description, 17, Navy);
@@ -100,19 +120,20 @@ namespace MakingJam.NPC
             DrawClock(w / 2);
             DrawLocation(w - Side - 325);
             float y = h - Bottom - 159;
-            int wait = Mathf.CeilToInt(megaphone.CooldownRemaining);
-            ItemCard(y, false, wait > 0 ? $"재사용 {wait}초" : player.CanAct ? "주민 호출 · 의심 +" : "사용 불가");
+            float wait = megaphone.CooldownRemaining;
+            ItemCard(y, false, wait > 0 ? $"재사용 {Mathf.CeilToInt(wait)}초" : player.CanAct ? "주민 호출 · 의심 +" : "사용 불가",
+                wait, megaphone.Cooldown);
             var banana = slots[0];
-            int cooldown = Mathf.CeilToInt(CooldownOf(NpcQuest.Banana));
+            float cooldown = CooldownOf(NpcQuest.Banana);
             string status = placingBanana ? "설치 중" :
                 banana.Phase == Phase.Placed && director.TrapArmed ? "꾹 눌러 옮기기" :
                 banana.Phase == Phase.Evidence ? "증거 남음" :
                 banana.Phase != Phase.Idle ? "사고 발생" :
-                cooldown > 0 ? $"재사용 {cooldown}초" : "꾹 눌러 설치";
-            ItemCard(y + 81, true, status);
+                cooldown > 0 ? $"재사용 {Mathf.CeilToInt(cooldown)}초" : "꾹 눌러 설치";
+            ItemCard(y + 81, true, status, cooldown, NpcTuning.DeviceCooldown);
             GUI.matrix = previous;
             if (director.AudienceCount > 0)
-                Note(96, 86, $"관객 {director.AudienceCount}명", Tone.Info);
+                Note(54, 61, $"관객 {director.AudienceCount}명", Tone.Info, 104, 12, compact: true);
         }
     }
 }

@@ -29,8 +29,10 @@ namespace MakingJam.NPC
             GUI.matrix = Matrix4x4.identity;
             hudText.fontSize = Mathf.RoundToInt(size * s);
             hudText.normal.textColor = color;
-            GUI.Label(new Rect(Mathf.Round(r.x * s), Mathf.Round(r.y * s),
-                Mathf.Round(r.width * s), Mathf.Round(r.height * s)), text, hudText);
+            // 마우스를 올려도 호버 색으로 바뀌지 않게 normal 상태로 그리고, 넘친 글자를 자르지 않는다.
+            hudText.clipping = TextClipping.Overflow;
+            hudText.Draw(new Rect(Mathf.Round(r.x * s), Mathf.Round(r.y * s),
+                Mathf.Round(r.width * s), Mathf.Round(r.height * s)), new GUIContent(text), false, false, false, false);
             GUI.matrix = matrix;
         }
 
@@ -79,9 +81,9 @@ namespace MakingJam.NPC
         void ItemCard(float y, bool banana, string description)
         {
             Slice(frames, new Rect(89, banana ? 812 : 731, 245, 77), new Rect(Side, y, 245, 77));
-            HudLabel(new Rect(Side + 98, y + 14, 26, 26), banana ? "E" : "Q", 17, Color.white);
+            HudLabel(new Rect(Side + 98, y + 13, 26, 24), banana ? "E" : "Q", 17, Color.white);
             HudLabel(new Rect(Side + 136, y + 9, 86, 33), banana ? "바나나" : "확성기", 22, Navy);
-            HudLabel(new Rect(Side + 89, y + 39, 148, 29), description, 17, Navy);
+            HudLabel(new Rect(Side + 89, y + 36, 148, 29), description, 17, Navy);
         }
 
         void DrawPlayHud()
@@ -110,7 +112,7 @@ namespace MakingJam.NPC
             ItemCard(y + 81, true, status);
             GUI.matrix = previous;
             if (director.AudienceCount > 0)
-                Label(34, 58, 150, $"관객 {director.AudienceCount}명", Gold);
+                Note(96, 86, $"관객 {director.AudienceCount}명", Tone.Info);
         }
     }
 }

@@ -5,7 +5,7 @@ namespace MakingJam.NPC
 {
     public enum NpcState
     {
-        Patrol, Witness, Responding, OnSite, Gathering, Audience, Victim, Chasing, Searching,
+        Patrol, Witness, Responding, OnSite, Gathering, Audience, Victim,
         Sliding, Stunned, Investigating
     }
     public enum NpcSignal { None, Report, Spotted, Arrived, Found, Stopped }
@@ -31,40 +31,13 @@ namespace MakingJam.NPC
         public float ArrivalTolerance { get; set; } = .45f;
         public float FoundTolerance { get; set; } = .4f;
         public bool FixedPause { get; set; }
+        // 목격자는 한 번에 한 명. 다른 목격자가 신고하러 가는 동안 NpcDirector가 99로 낮춰 둔다.
+        public float SuspicionCap { get; set; } = 100;
 
         Vector2[] route;
         readonly Vector2[] baseRoute;
-        Vector2 lastSeen;
-        float pursuitLeft, searchLeft;
-        public bool Pursuing => State == NpcState.Chasing || State == NpcState.Searching;
         public bool Busy => State == NpcState.Responding || State == NpcState.OnSite || State == NpcState.Investigating;
         public bool Incapacitated => State == NpcState.Victim || State == NpcState.Sliding || State == NpcState.Stunned;
-
-        public void Chase(Vector2 position, float seconds, float searchSeconds)
-        {
-            if (!Officer || Busy || seconds <= 0) return;
-            lastSeen = position;
-            pursuitLeft = seconds;
-            searchLeft = Math.Max(0, searchSeconds);
-            State = NpcState.Chasing;
-            LookAt(position);
-        }
-
-        // Called only with a visible target. Losing sight freezes the last known position.
-        public void Track(Vector2 position)
-        {
-            if (!Pursuing) return;
-            lastSeen = position;
-            State = NpcState.Chasing;
-        }
-
-        // 제자리에서 둘러본다. 추격이 시야를 잃었을 때 쓴다.
-        public void Search(float seconds)
-        {
-            if (!Officer) return;
-            State = NpcState.Searching;
-            searchLeft = pursuitLeft = seconds;
-        }
 
         // 증거 조사: delay초 서 있다가 증거로 걸어가 FoundTolerance 안에 닿으면 Found.
         public void Inspect(Vector2 evidence, float delay)
@@ -100,6 +73,9 @@ namespace MakingJam.NPC
         readonly System.Random random;
         int next, direction;
         float wait;
+        // 경유점에서 기다리는 동안 두리번거린다. 도착할 때 보던 방향을 기준으로 한쪽으로 고개를 돌렸다 돌아온다.
+        Vector2 lookBase;
+        float lookTime, lookSide = 1;
         Vector2 incident;
         bool alerted, interruptedReport;
         Vector2 seat, focus;
@@ -176,7 +152,7 @@ namespace MakingJam.NPC
         public bool RaiseSuspicion(float amount)
         {
             if (IsWitness || Incapacitated) return false;
-            Suspicion = Math.Min(100, Suspicion + Math.Max(0, amount));
+            Suspicion = Math.Min(Officer ? 100 : SuspicionCap, Suspicion + Math.Max(0, amount));
             if (Suspicion < 99.9999f) return false;
             if (Officer)
             {
@@ -307,7 +283,7 @@ namespace MakingJam.NPC
 
             if (!interruptedReport && visible && acting && !alerted)
             {
-                Suspicion = Math.Min(100, Suspicion + gain * dt);
+                Suspicion = Math.Min(Officer ? 100 : SuspicionCap, Suspicion + gain * dt);
                 if (Suspicion >= 99.9999f)
                 {
                     alerted = true;
@@ -323,25 +299,7 @@ namespace MakingJam.NPC
             }
             else if (!interruptedReport) Suspicion = Math.Max(0, Suspicion - decay * dt);
 
-            if (Pursuing)
-            {
-                pursuitLeft -= dt;
-                if (pursuitLeft <= 0) ResumePatrol();
-                else if (State == NpcState.Chasing)
-                {
-                    if (Move(lastSeen, HurrySpeed * dt, 0.32f) && !visible)
-                        State = NpcState.Searching;
-                }
-                else
-                {
-                    searchLeft -= dt;
-                    double turn = dt * Math.PI * 2;
-                    Facing = new Vector2((float)(Facing.x * Math.Cos(turn) - Facing.y * Math.Sin(turn)),
-                        (float)(Facing.x * Math.Sin(turn) + Facing.y * Math.Cos(turn)));
-                    if (searchLeft <= 0) ResumePatrol();
-                }
-            }
-            else if (State == NpcState.Gathering)
+            if (State == NpcState.Gathering)
             {
                 gatherRemaining -= dt;
                 if (gatherRemaining <= 0) Release(false);
@@ -375,17 +333,35 @@ namespace MakingJam.NPC
             else if (State == NpcState.Patrol && route.Length > 0)
             {
                 wait -= dt;
-                if (wait <= 0 && Move(route[next], WalkSpeed * dt, 0.001f))
+                if (wait > 0 && !Officer) LookAround(dt);
+                else if (wait <= 0 && Move(route[next], WalkSpeed * dt, 0.001f))
                 {
                     // Randomize only at the loop boundary so no quest point is skipped.
                     if (next == 0 && !Ordered) direction = random.Next(2) == 0 ? -1 : 1;
                     if (Ordered) direction = 1;
                     next = (next + direction + route.Length) % route.Length;
-                    wait = FixedPause ? pause : pause * (float)random.NextDouble();
+                    // 일반 주민은 프로토타입처럼 경유점 40%에서 1~2.5초 멈춰 두리번거린다. pause 0이면 멈추지 않는다.
+                    wait = FixedPause ? pause : Ordered || pause <= 0 ? pause * (float)random.NextDouble() :
+                        random.NextDouble() < NpcTuning.LookStopChance ?
+                            NpcTuning.LookStopMin + (NpcTuning.LookStopMax - NpcTuning.LookStopMin) * (float)random.NextDouble() : 0;
+                    lookBase = Facing;
+                    lookTime = 0;
+                    lookSide = random.Next(2) == 0 ? -1 : 1;
                 }
             }
             return NpcSignal.None;
         }
+
+        // 프로토타입: 회전 속도 sin(2t)×1.2rad/s → 기준 방향에서 0~69도 사이를 오간다.
+        void LookAround(float dt)
+        {
+            lookTime += dt;
+            float angle = lookSide * LookSwing * (1 - (float)Math.Cos(2 * lookTime));
+            float c = (float)Math.Cos(angle), s = (float)Math.Sin(angle);
+            Facing = new Vector2(lookBase.x * c - lookBase.y * s, lookBase.x * s + lookBase.y * c);
+        }
+
+        const float LookSwing = .6f;
 
         bool Move(Vector2 goal, float distance, float tolerance)
         {

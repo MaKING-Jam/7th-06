@@ -93,7 +93,6 @@ namespace MakingJam.NPC
             Brain.SyncPosition(transform.position);
             bool sees = canSee && player && Brain.InView(player.position, Range, Angle) &&
                 (walls.value == 0 || !Physics2D.Linecast(Brain.Position, player.position, walls));
-            if (sees && Brain.Pursuing) Brain.Track(player.position);
             var result = Brain.Tick(dt, sees, gain * GainScale, officerPosition, holdDecay ? 0 : Decay, Pause);
             Vector2 p = Brain.Position;
             transform.position = new Vector3(p.x, p.y, transform.position.z);

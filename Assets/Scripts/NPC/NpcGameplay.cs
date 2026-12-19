@@ -67,6 +67,24 @@ namespace MakingJam.NPC
             SetupCompleted?.Invoke(quest);
         }
 
+        // 증거는 사고 지점에서 70~140px 떨어진 무작위 위치에 떨어진다(위아래는 0.7배로 눌린 타원).
+        // 걸을 수 없는 곳이나 장애물 안이면 다시 뽑고, 끝내 못 찾으면 사고 지점에 둔다.
+        public Vector2 EvidenceSpot(Vector2 site)
+        {
+            int walls = officer ? officer.Walls.value : 0;
+            for (int tries = 0; tries < 16; tries++)
+            {
+                float angle = UnityEngine.Random.value * Mathf.PI * 2;
+                float radius = UnityEngine.Random.Range(NpcTuning.EvidenceMinOffset, NpcTuning.EvidenceMaxOffset);
+                Vector2 raw = site + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle) * .7f) * radius;
+                Vector2 spot = NpcTuning.ClampWalkable(raw);
+                if ((spot - raw).sqrMagnitude > 0.0001f) continue;
+                if (walls != 0 && Physics2D.OverlapCircle(spot, .35f, walls)) continue;
+                return spot;
+            }
+            return site;
+        }
+
         void ResetQuestHistory()
         {
             pendingQuest = null;

@@ -30,9 +30,10 @@ namespace MakingJam.NPC
         public const float CleanupGain = 80;
         public const float OfficerGainScale = 3;
         public const float ResidentDecay = 12;
+        // 다른 목격자가 신고하러 가는 동안 나머지 주민의 의심 상한
+        public const float WitnessWaitCap = 99;
         public const float OfficerDecay = 8;
         public const float RepeatSuspicionStep = .5f;
-        public const float StrikeGrace = 3;
 
         // 판정 범위
         public static readonly float TrapTrigger = Px(80);
@@ -55,12 +56,19 @@ namespace MakingJam.NPC
         // 시간
         public const float DispatchDelay = 1.5f;
         public const float OfficerPatrolPause = .5f;
+        // 일반 주민이 경유점에서 멈춰 두리번거릴 확률과 시간
+        public const float LookStopChance = .4f;
+        public const float LookStopMin = 1;
+        public const float LookStopMax = 2.5f;
         public const float OfficerRescueWait = 2;
         public const float PlayerRescueWait = 3;
         public const float DeviceCooldown = 20;
         public const float IncidentTimeout = 25;
         public const float EvidenceLifetime = 30;
         public const float CleanupSeconds = .8f;
+        // 증거가 사고 지점에서 떨어지는 거리
+        public static readonly float EvidenceMinOffset = Px(70);
+        public static readonly float EvidenceMaxOffset = Px(140);
         public const float RetargetRatio = .85f;
 
         // 바나나 미끄러짐

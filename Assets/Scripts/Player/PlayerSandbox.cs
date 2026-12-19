@@ -4,7 +4,7 @@ using MakingJam.Items;
 
 namespace MakingJam.Player
 {
-    // PlayerTest 씬에서만 퀘스트 응답을 대신한다.
+    // Main 씬의 시작·종료 화면, 라운드 시간, 확성기와 구역 표시를 그린다.
     public sealed class PlayerSandbox : MonoBehaviour
     {
         public PlayerController player;
@@ -14,12 +14,8 @@ namespace MakingJam.Player
         float hideCallAt;
         string callMessage;
         static readonly string[] RoundNames = { "아침", "낮", "밤" };
-        public bool NpcLinked { get; set; }
-        float releaseAt;
-        string status;
         Font font;
         GUIStyle label;
-        PlayerInteractionTarget nearby;
         static readonly string[] Zones = { "공원", "상가 거리", "공사장" };
 
         void Awake()
@@ -31,8 +27,6 @@ namespace MakingJam.Player
         void OnEnable()
         {
             if (megaphone) megaphone.Used += ShowCall;
-            player.BananaRequested += OnBanana;
-            player.InteractionRequested += OnInteract;
             if (game)
             {
                 game.RoundStarted += OnRoundStarted;
@@ -46,7 +40,6 @@ namespace MakingJam.Player
         {
             if (callRange) callRange.enabled = false;
             hideCallAt = 0;
-            Release();
         }
 
         void ShowCall(Vector2 origin, float radius, float suspicion)
@@ -62,39 +55,10 @@ namespace MakingJam.Player
             callRange.enabled = true;
         }
 
-        void OnBanana(Vector2 position)
-        {
-            if (NpcLinked) return;
-            status = "바나나 설치 중";
-            player.SetInstalling(true);
-            releaseAt = Time.time + 1f;
-        }
-
-        void OnInteract(PlayerInteractionTarget target)
-        {
-            if (NpcLinked) return;
-            status = target.name + " 구출 연습";
-            player.SetMinigame(true);
-            releaseAt = Time.time + 2f;
-        }
-
         void Update()
         {
             if (callRange && callRange.enabled && Time.time >= hideCallAt)
                 callRange.enabled = false;
-            nearby = player.CanAct ? player.FindTarget() : null;
-            if (releaseAt > 0 && (Time.time >= releaseAt || Input.GetKeyDown(KeyCode.Escape)))
-                Release();
-        }
-
-        void Release()
-        {
-            nearby = null;
-            if (releaseAt <= 0) return;
-            player.SetInstalling(false);
-            player.SetMinigame(false);
-            releaseAt = 0;
-            status = null;
         }
 
         void OnDisable()
@@ -105,9 +69,6 @@ namespace MakingJam.Player
                 game.RoundStarted -= OnRoundStarted;
                 game.GameEnded -= ResetPractice;
             }
-            if (!player) return;
-            player.BananaRequested -= OnBanana;
-            player.InteractionRequested -= OnInteract;
             ResetPractice();
         }
 
@@ -170,16 +131,6 @@ namespace MakingJam.Player
                 Badge(new Rect(Screen.width / 2f + (i - 1.5f) * 110 * scale, 8 * scale,
                     108 * scale, 32 * scale), Zones[i], i == zone ? Color.cyan : Color.gray);
 
-            if (NpcLinked) { GUI.color = oldColor; return; }
-            Vector3 point = Camera.main.WorldToScreenPoint(player.transform.position);
-            string hint = status ?? (nearby ? "Space  " + nearby.name : "나대용");
-            float x = Mathf.Clamp(point.x, 90 * scale, Screen.width - 90 * scale);
-            float y = Screen.height - point.y - 62 * scale;
-            if (y < 44 * scale) y = Screen.height - point.y + 34 * scale;
-            Badge(new Rect(x - 90 * scale, y, 180 * scale, 29 * scale), hint,
-                nearby || status != null ? Color.yellow : Color.cyan);
-            Badge(new Rect(0, Screen.height - 34 * scale, Screen.width, 34 * scale),
-                "WASD  이동     |     E  바나나 연습     |     Space  노란 마름모와 상호작용     |     Esc  취소", Color.white);
             GUI.color = oldColor;
         }
     }

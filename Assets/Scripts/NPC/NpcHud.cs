@@ -103,7 +103,7 @@ namespace MakingJam.NPC
         // ---- 미니맵: 맵 전체(36×12유닛)를 그대로 줄인다 ----
         static readonly Rect MapArea = new Rect(752, 434, 196, 65);
         const float MapOpacity = .5f;
-        Texture mapTexture;
+        SpriteRenderer townMap;
         bool mapLookedUp;
 
         static Vector2 MapPoint(Vector2 point) => new Vector2(
@@ -176,8 +176,9 @@ namespace MakingJam.NPC
             {
                 mapLookedUp = true;
                 var town = GameObject.Find("Town Map");
-                if (town && town.TryGetComponent<SpriteRenderer>(out var map) && map.sprite) mapTexture = map.sprite.texture;
+                if (town) townMap = town.GetComponent<SpriteRenderer>();
             }
+            var mapTexture = townMap && townMap.sprite ? townMap.sprite.texture : null;
             if (mapTexture)
             {
                 // 맵 그림(36×12유닛)이 미니맵 범위와 같아서 그대로 줄여 연하게 깐다.
@@ -385,21 +386,13 @@ namespace MakingJam.NPC
                 DrawActors(cam);
                 DrawAction(cam);
                 DrawMap();
-                string strikes = new string('●', Mathf.Min(3, Strikes)) + new string('○', Mathf.Max(0, 3 - Strikes));
-                Label(10, 44, 230, $"들킴 {strikes}     관객 {director.AudienceCount}명", Strikes > 0 ? Coral : Color.white);
-                if (director.GraceRemaining > 0) Label(10, 72, 230, "들킨 직후 · 잠깐 의심이 쌓이지 않음", Mint);
-                if (Time.time < MessageUntil) Label(240, 78, 480, Message, Gold);
+                DrawPlayHud();
+                if (director.GraceRemaining > 0) Label(18, 87, 240, "들킨 직후 · 잠깐 의심이 쌓이지 않음", Mint);
+                if (Time.time < MessageUntil) Label(240, 110, 480, Message, Gold);
                 int witnesses = 0;
                 foreach (var actor in director.Residents)
                     if (actor && actor.isActiveAndEnabled && actor.Brain.State == NpcState.Witness) witnesses++;
                 if (witnesses > 0) Label(300, 476, 360, $"목격자 {witnesses}명이 정의로에게 가는 중!", Coral);
-                var banana = slots[0];
-                string peel = placingBanana ? "바나나 설치 중" :
-                    banana.Phase == Phase.Placed && director.TrapArmed ? "E 꾹  바나나 옮기기" :
-                    banana.Phase == Phase.Evidence ? "바나나 증거 남음" :
-                    banana.Phase != Phase.Idle ? "바나나 사고" :
-                    CooldownOf(NpcQuest.Banana) > 0 ? $"바나나 {Mathf.CeilToInt(CooldownOf(NpcQuest.Banana))}초" : "E 꾹  바나나";
-                Label(0, 508, 960, $"WASD 이동     |     {peel}     |     Q 확성기     |     Space 꾹 꾸미기·증거 치우기     |     Space 구출", Color.white);
             }
             finally
             {

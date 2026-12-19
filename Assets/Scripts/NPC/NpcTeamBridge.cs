@@ -123,8 +123,7 @@ namespace MakingJam.NPC
                 Strikes = 0;
                 StrikeChanged?.Invoke(0);
             }
-            Show(round == Round.Morning ? "1라운드 아침 · 주민이 안 볼 때 사고를 꾸미세요" :
-                round == Round.Afternoon ? "2라운드 낮 · 주민 10명이 더 나왔습니다" : "3라운드 밤 · 주민이 다시 줄었습니다");
+            MessageUntil = 0;
         }
 
         void StopRound()

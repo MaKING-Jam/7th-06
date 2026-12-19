@@ -256,7 +256,7 @@ namespace MakingJam.NPC
                 capsule.size = size;
             }
             Capsule("Fountain", new Vector2(-13.6f, -1.5f), new Vector2(2.6f, 1.3f));
-            Box("Construction fence", new Vector2(13.95f, 1.86f), new Vector2(4.9f, 2.0f));
+            // 점선 공사 현장은 플레이어도 들어갈 수 있게 막지 않는다.
             Circle("Park tree", new Vector2(-15f, 2.55f), .45f);
             Circle("Small tree", new Vector2(-7.8f, 2.55f), .3f);
             Circle("Lower tree west", new Vector2(-8.05f, -3.35f), .3f);

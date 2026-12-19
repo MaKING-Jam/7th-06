@@ -103,11 +103,33 @@ namespace MakingJam.NPC
         // ---- 미니맵: 맵 전체(36×12유닛)를 그대로 줄인다 ----
         static readonly Rect MapArea = new Rect(752, 434, 196, 65);
 
+        static Vector2 MapPoint(Vector2 point) => new Vector2(
+            MapArea.x + Mathf.Clamp01((point.x + 18) / 36) * MapArea.width,
+            MapArea.yMax - Mathf.Clamp01((point.y + 5) / 12) * MapArea.height);
+
         static void Dot(Vector2 point, Color color, float size)
         {
-            float x = MapArea.x + Mathf.Clamp01((point.x + 18) / 36) * MapArea.width;
-            float y = MapArea.yMax - Mathf.Clamp01((point.y + 5) / 12) * MapArea.height;
-            Fill(new Rect(x - size / 2, y - size / 2, size, size), color);
+            var p = MapPoint(point);
+            Fill(new Rect(p.x - size / 2, p.y - size / 2, size, size), color);
+        }
+
+        // 속이 빈 네모: 아직 설치하지 않은 미션 자리
+        static void Frame(Vector2 point, Color color, float size)
+        {
+            var p = MapPoint(point);
+            var r = new Rect(p.x - size / 2, p.y - size / 2, size, size);
+            Fill(new Rect(r.x, r.y, r.width, 1.5f), color);
+            Fill(new Rect(r.x, r.yMax - 1.5f, r.width, 1.5f), color);
+            Fill(new Rect(r.x, r.y, 1.5f, r.height), color);
+            Fill(new Rect(r.xMax - 1.5f, r.y, 1.5f, r.height), color);
+        }
+
+        // 길을 실제로 막는 큰 장애물(분수대)만 회색으로 그린다.
+        static void Block(Vector2 center, Vector2 size)
+        {
+            var min = MapPoint(center + new Vector2(-size.x, size.y) / 2);
+            var max = MapPoint(center + new Vector2(size.x, -size.y) / 2);
+            Fill(new Rect(min.x, min.y, max.x - min.x, max.y - min.y), new Color(.62f, .66f, .7f));
         }
 
         void DrawMap()
@@ -117,12 +139,19 @@ namespace MakingJam.NPC
             Fill(new Rect(MapArea.x, MapArea.y, third * 12.4f, MapArea.height), new Color(.2f, .42f, .24f));
             Fill(new Rect(MapArea.x + third * 12.4f, MapArea.y, third * 11.8f, MapArea.height), new Color(.42f, .38f, .36f));
             Fill(new Rect(MapArea.x + third * 24.2f, MapArea.y, third * 11.8f, MapArea.height), new Color(.48f, .38f, .22f));
+            Block(new Vector2(-13.6f, -1.5f), new Vector2(2.6f, 1.3f));
             foreach (var actor in director.Residents)
                 if (actor && actor.isActiveAndEnabled) Dot(actor.transform.position, Color.white, 3);
             for (int i = 0; i < slots.Length; i++)
             {
                 var slot = slots[i];
-                if (slot.Phase == Phase.Idle) continue;
+                if (slot.Phase == Phase.Idle)
+                {
+                    // 고양이·사다리·풍선 미션 자리는 항상 보인다. 쿨타임 중이면 회색.
+                    var trap = i > 0 ? traps[i - 1] : null;
+                    if (trap) Frame(trap.transform.position, CooldownOf((NpcQuest)i) > 0 ? Color.gray : Gold, 8);
+                    continue;
+                }
                 Dot(slot.Site, slot.Phase == Phase.Incident ? Coral : slot.Phase == Phase.Evidence ? Mint : Gold, 7);
             }
             Dot(director.Officer.transform.position, Blue, 7);

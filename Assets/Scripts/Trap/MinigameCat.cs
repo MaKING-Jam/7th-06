@@ -54,7 +54,7 @@ public class MinigameCat : MiniGame
         startFrame = Time.frameCount;
         isGameActive = true;
         Slider.SetActive(true);
-        progress = Slider.GetComponentInChildren<Slider>(true);
+        progress = Slider.GetComponentsInChildren<Slider>(true)[1];
         progress.normalizedValue = 0f;
     }
 

@@ -104,6 +104,7 @@ namespace MakingJam.NPC
 
         void OnDestroy()
         {
+            if (nightMask) Destroy(nightMask);
             if (bananaIcon) Destroy(bananaIcon);
             if (ringSprite) { Destroy(ringSprite.texture); Destroy(ringSprite); }
             if (game) { game.RoundStarted -= OnRound; game.GameEnded -= StopRound; }

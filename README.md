@@ -74,6 +74,12 @@
 
 ## 아임영웅
 
+<p align="center">
+  <a href="docs/images/team-invitation.png">
+    <img src="docs/images/team-invitation.png" width="560" alt="아임영웅 공연 초대장. 박수야 왜 도망가, 사고도 제가, 구조도 제가! 이제 나만 믿어요. 제가 벌인 일이니까요.">
+  </a>
+</p>
+
 | 팀원 | 담당 |
 | --- | --- |
 | 김다임 | 기획 · 아트 · 사운드 |

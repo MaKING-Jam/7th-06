@@ -6,5 +6,4 @@ public interface MiniGame
 {
     void StartGame();
 
-    void EndGame(bool isSuccess);
 }

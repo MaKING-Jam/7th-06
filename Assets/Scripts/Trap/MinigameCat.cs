@@ -58,7 +58,7 @@ public class MinigameCat : MonoBehaviour, MiniGame
             }
         }
 
-        Slider.GetComponent<Slider>().value = gauge;
+        Slider.GetComponentInChildren<Slider>().value = gauge;
     }
 
     public void StartGame()

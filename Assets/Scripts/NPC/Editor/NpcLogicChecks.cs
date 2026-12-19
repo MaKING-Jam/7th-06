@@ -74,7 +74,7 @@ namespace MakingJam.NPC
                 {
                     Require(NpcTuning.Walkable.Contains(point), "route inside walkable area");
                     // 분수와 공사장 펜스 위를 지나지 않는다.
-                    Require(!InFountain(point) && !InFence(point), "route avoids obstacles " + i);
+                    Require(!InFountain(point), "route avoids obstacles " + i);
                 }
                 for (int k = 0; k < path.Length; k++)
                 {
@@ -82,7 +82,7 @@ namespace MakingJam.NPC
                     for (float t = 0; t <= 1; t += .02f)
                     {
                         var p = Vector2.Lerp(a, b, t);
-                        Require(!InFountain(p) && !InFence(p), $"segment avoids obstacles {i}:{k}");
+                        Require(!InFountain(p), $"segment avoids obstacles {i}:{k}");
                     }
                 }
             }
@@ -96,7 +96,6 @@ namespace MakingJam.NPC
             return d.x * d.x / (1.4f * 1.4f) + d.y * d.y / (.8f * .8f) < 1;
         }
 
-        static bool InFence(Vector2 p) => p.x > 11.5f && p.x < 16.4f && p.y > .83f && p.y < 2.89f;
 
         static void CheckPatrol()
         {

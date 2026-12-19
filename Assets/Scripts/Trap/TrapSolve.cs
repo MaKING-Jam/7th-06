@@ -9,22 +9,24 @@ public class TrapSolve : MonoBehaviour
     [SerializeField] GameObject miniGame;
 
     public System.Func<bool> CanStart;
-    public System.Action<bool> Finished;
+    public System.Action<string> Finished;
     private bool isPlayingGame;
     public void Cancel()
     {
         if (!isPlayingGame) return;
         isPlayingGame = false;
-        var cat = miniGame.GetComponent<MinigameCat>();
-        if (!cat) return;
+        var cat = miniGame.GetComponent<MiniGame>();
+        if (cat == null) return;
         cat.Finished -= OnFinished;
         cat.Cancel();
     }
 
-    void OnFinished(bool success)
+    void OnFinished(string result)
     {
         Cancel();
-        Finished?.Invoke(success);
+        Finished?.Invoke(result);
+
+        trap.CompleteState();
     }
 
     private void Update()

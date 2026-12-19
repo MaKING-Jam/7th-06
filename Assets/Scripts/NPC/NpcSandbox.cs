@@ -10,8 +10,11 @@ namespace MakingJam.NPC
         public Transform dummy;
         NpcDirector director;
         Vector2 accident;
-        int strikes;
-        string notice = "Hold SPACE in a cone to simulate installation";
+        int strikes, visits;
+        float alertUntil;
+        string alert;
+        readonly Transform[] stops = new Transform[3];
+        string notice = "시야 안에서 Space를 누르고 있으면 설치 행동을 테스트합니다.";
 
         void Start()
         {
@@ -27,10 +30,35 @@ namespace MakingJam.NPC
                     new Vector2(x + 1.6f, 0), new Vector2(x + 1.6f, y));
             }
             director.Bind(dummy, police, citizens);
+            var extras = new NpcAgent[3];
+            for (int i = 0; i < extras.Length; i++)
+            {
+                float x = (i - 1) * 4;
+                extras[i] = Spawn(residentPrefab, new Vector2(x, 1), new Vector2(x + 1, -1));
+            }
+            director.SetAfternoonExtras(extras);
+            director.SetAfternoon(false);
+            for (int i = 0; i < stops.Length; i++)
+            {
+                stops[i] = new GameObject(((NpcQuest)(i+1)).ToString()).transform;
+                stops[i].position = new Vector2((i-1)*4 + 0.8f, 1);
+            }
+            director.SetQuestStops(stops);
+            director.QuestStopReached += (index, actor) => visits |= 1 << index;
+            director.AlertRaised += text =>
+            {
+                alertUntil = Time.time + 2;
+                alert = text;
+            };
+            director.TrapTriggered += actor =>
+            {
+                accident = actor.transform.position;
+                notice = "주민이 함정을 밟았습니다.";
+            };
             director.Detected += actor =>
             {
                 strikes++;
-                notice = actor.IsOfficer ? "Spotted by officer" : "Witness reported to officer";
+                notice = actor.IsOfficer ? "정의로가 직접 목격했습니다." : "주민이 정의로에게 신고했습니다.";
             };
             director.OfficerArrived += point => notice = "Officer arrived at the scene";
         }
@@ -48,29 +76,82 @@ namespace MakingJam.NPC
             var v = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));
             Vector2 p = (Vector2)dummy.position + v.normalized * (3f * Time.deltaTime);
             dummy.position = new Vector2(Mathf.Clamp(p.x, -6, 6), Mathf.Clamp(p.y, -4, 3.5f));
-            director.SetInstalling(Input.GetKey(KeyCode.Space));
+            if (Input.GetKeyDown(KeyCode.Space)) director.BeginSetup(NpcQuest.Banana);
+            if (Input.GetKeyUp(KeyCode.Space)) director.CompleteSetup(dummy.position);
+            if (Input.GetKeyDown(KeyCode.Escape)) director.CancelSetup();
+            if (Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKeyDown(KeyCode.Alpha3)) director.SetAfternoon(false);
+            if (Input.GetKeyDown(KeyCode.Alpha2)) director.SetAfternoon(true);
+            if (Input.GetKeyDown(KeyCode.E)) director.UseMegaphone(dummy.position, 4, 10);
+            if (Input.GetKeyDown(KeyCode.B)) director.ArmTrap(dummy.position);
             if (Input.GetKeyDown(KeyCode.F) && director.BeginIncident(dummy.position))
             {
                 accident = dummy.position;
-                notice = "Incident! Officer dispatch in 6 seconds";
+                notice = "사고 발생 · 6초 후 정의로 출동";
             }
             if (Input.GetKeyDown(KeyCode.R))
             {
-                director.EndIncident();
-                notice = "Resolved. Patrol resumed";
+                director.ResolveIncident(true, Input.GetKey(KeyCode.LeftShift));
+                notice = "구출 완료 · 순찰 재개";
             }
+        }
+
+        GUIStyle text;
+        Font font;
+        static readonly string[] StopNames = { "고양이", "사다리", "풍선" };
+
+        void Badge(Rect rect, string value, Color color)
+        {
+            GUI.color = new Color(0.02f, 0.04f, 0.09f, 0.92f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            text.normal.textColor = color;
+            GUI.Label(rect, value, text);
         }
 
         void OnGUI()
         {
-            if (!director || !director.Officer) return;
-            GUI.Box(new Rect(10, 10, 520, 74), "NPC TEST    WASD Move    SPACE Install    F Incident    R Resolve");
-            GUI.Label(new Rect(24, 34, 500, 22), "Officer: " + director.Officer.Brain.State +
-                "     Detected: " + strikes + (director.Installing ? "     INSTALLING" : ""));
-            GUI.Label(new Rect(24, 54, 500, 22), notice);
-            if (!director.IncidentActive || !Camera.main) return;
-            var p = Camera.main.WorldToScreenPoint(accident);
-            GUI.Box(new Rect(p.x - 16, Screen.height - p.y - 16, 32, 32), "!");
+            if (!director || !director.Officer || Screen.height == 0) return;
+            if (text == null)
+            {
+                font = Font.CreateDynamicFontFromOSFont(
+                    new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 20);
+                text = new GUIStyle(GUI.skin.label) { font = font, alignment = TextAnchor.MiddleCenter };
+            }
+            int w = Screen.width, h = Screen.height;
+            int size = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(w / 64f, h / 36f)), 11, 32);
+            int row = size * 2;
+            text.fontSize = size;
+            var old = GUI.color;
+            var mint = new Color(0.45f, 1, 0.84f);
+            string action = director.Installing ? "설치 중" : director.TrapArmed ? "함정 대기" : "대기";
+            Badge(new Rect(0, 0, w, row),
+                $"NPC 테스트     정의로 {director.Officer.Brain.State}     들킴 {strikes}     관객 {director.AudienceCount}     {action}     의심 ×{director.SetupSuspicionMultiplier:0.##}     보너스 ×{director.LastSetupBonus:0.##}", mint);
+            Badge(new Rect(0, row, w, row), Time.time < alertUntil ? alert : notice,
+                Time.time < alertUntil ? Color.yellow : Color.white);
+            Badge(new Rect(0, h - row, w, row),
+                "WASD 이동    Space 설치    B 함정    E 확성기    1·2·3 라운드    F 사고    R 구출    Shift+R 완벽 구출", Color.white);
+            var cam = Camera.main;
+            if (cam)
+            {
+                for (int i = 0; i < stops.Length; i++)
+                {
+                    var pt = cam.WorldToScreenPoint(stops[i].position);
+                    bool visited = (visits & (1 << i)) != 0;
+                    Badge(new Rect(Mathf.Round(pt.x) - size * 3, h - Mathf.Round(pt.y) - row, size * 6, row),
+                        StopNames[i] + (visited ? " OK" : ""), visited ? mint : Color.white);
+                }
+                if (director.IncidentActive)
+                {
+                    var p = cam.WorldToScreenPoint(accident);
+                    Badge(new Rect(p.x - size, h - p.y - size, row, row), "!", Color.yellow);
+                }
+            }
+            GUI.color = old;
+        }
+
+        void OnDestroy()
+        {
+            if (font) Destroy(font);
         }
     }
 }

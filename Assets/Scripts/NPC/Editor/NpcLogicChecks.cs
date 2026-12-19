@@ -12,6 +12,8 @@ namespace MakingJam.NPC
             CheckPatrol();
             CheckWitness();
             CheckOfficer();
+            CheckCrowd();
+            CheckChaseAndVisits();
             Debug.Log("NPC patrol, vision, report and dispatch checks passed.");
         }
 
@@ -61,6 +63,62 @@ namespace MakingJam.NPC
             for (int i = 0; i < 25; i++)
                 if (Step(a, true, true) == NpcSignal.Report) reports++;
             Require(reports == 1 && a.State == NpcState.Patrol, "single report and return");
+        }
+
+        static void CheckCrowd()
+        {
+            var actor = new PatrolBrain(false, Vector2.zero, null, 0);
+            actor.Gather(Vector2.right, Vector2.one);
+            Step(actor);
+            Require(!actor.IsWatching, "exclude en route");
+            Step(actor);
+            Step(actor);
+            Require(actor.IsWatching, "count on arrival");
+            actor.Release(false);
+            Require(actor.RaiseSuspicion(100), "megaphone witness");
+            actor.Gather(Vector2.right, Vector2.one);
+            Step(actor);
+            actor.Release(false);
+            Require(actor.State == NpcState.Witness, "resume report");
+            actor.Gather(Vector2.right, Vector2.one);
+            Step(actor);
+            actor.Release(true);
+            Require(actor.State == NpcState.Patrol && actor.Suspicion == 0, "forgive after rescue");
+            actor.ResetObservation();
+            actor.Fall();
+            actor.Gather(Vector2.one, Vector2.one);
+            Step(actor, true, true);
+            Require(actor.State == NpcState.Victim && !actor.IsWatching, "exclude victim");
+        }
+
+        static void CheckChaseAndVisits()
+        {
+            var police = new PatrolBrain(true, Vector2.zero, null, 0);
+            police.Chase(Vector2.right, 5, 1);
+            Step(police);
+            Require(police.Position.x > 0, "pursuit");
+            for (int i = 0; i < 3; i++) Step(police);
+            Require(police.State == NpcState.Searching, "search at last sighting");
+            police.Track(Vector2.up);
+            Require(police.State == NpcState.Chasing, "reacquire");
+            for (int i = 0; i < 55; i++) Step(police);
+            Require(police.State == NpcState.Patrol, "pursuit timeout");
+            police.Chase(Vector2.right, 5, 1);
+            police.Dispatch(Vector2.up);
+            police.Chase(Vector2.left, 5, 1);
+            Require(police.State == NpcState.Responding, "dispatch priority");
+
+            var actor = new PatrolBrain(false, Vector2.zero, new[] { Vector2.zero }, 1);
+            actor.SetVisits(new[] { Vector2.right, Vector2.up, Vector2.one });
+            int visited = 0;
+            for (int i = 0; i < 90; i++)
+            {
+                Step(actor);
+                if (Vector2.Distance(actor.Position, Vector2.right) < .1f) visited |= 1;
+                if (Vector2.Distance(actor.Position, Vector2.up) < .1f) visited |= 2;
+                if (Vector2.Distance(actor.Position, Vector2.one) < .1f) visited |= 4;
+            }
+            Require(visited == 7, "all fixed quests");
         }
 
         static void CheckOfficer()

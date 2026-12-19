@@ -24,7 +24,8 @@ namespace MakingJam.NPC
         static readonly Vector3 MapCenter = new Vector3(0, 1, 0);
         public static readonly Vector2 CatStop = new Vector2(-10.6f, 1.9f);
         public static readonly Vector2 LadderStop = new Vector2(13.9f, .2f);
-        public static readonly Vector2 BalloonStop = new Vector2(3.9f, 2.7f);
+        // 상가 구역 오른쪽 아래. 시작 위치(0, 0)에서 떨어지고 동쪽 화분·차도에 닿지 않는다.
+        public static readonly Vector2 BalloonStop = new Vector2(4.4f, -2.3f);
 
         [MenuItem("Tools/NPC/Apply Town Art")]
         public static void Apply()
@@ -283,7 +284,7 @@ namespace MakingJam.NPC
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
 
-            // 고정 장치: 공원 고양이 나무, 공사장 펜스 앞 사다리, 상가 편의점 앞 풍선 가판대
+            // 고정 장치: 공원 고양이 나무, 공사장 펜스 앞 사다리, 상가 구역 오른쪽 아래 풍선 가판대
             var traps = UnityEngine.Object.FindObjectsByType<TrapController>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             foreach (var trap in traps)
             {

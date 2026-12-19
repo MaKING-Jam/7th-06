@@ -8,11 +8,11 @@ namespace MakingJam.NPC
 
         Texture2D bananaIcon;
         Sprite ringSprite;
-        static readonly Color Ink = new Color(.045f, .075f, .15f, .94f);
         static readonly Color Gold = new Color(1f, .84f, .32f);
         static readonly Color Coral = new Color(1f, .36f, .33f);
         static readonly Color Blue = new Color(.26f, .72f, 1f);
-        static readonly Color Mint = new Color(.45f, 1f, .78f);
+        // 미니맵 주민 점: 흰 점보다 눈에 덜 띄는 연회색
+        static readonly Color ResidentDot = new Color(.55f, .57f, .61f);
         const float Width = 960, Height = 540;
         static readonly string[] DeviceNames = { "바나나", "고양이", "사다리", "풍선" };
 
@@ -23,13 +23,9 @@ namespace MakingJam.NPC
             GUI.color = Color.white;
         }
 
-        void Label(float x, float y, float width, string text, Color tint)
-        {
-            Rect area = new Rect(Mathf.Clamp(x, 0, Width - width), y, width, 25);
-            Fill(area, Ink);
-            caption.normal.textColor = tint;
-            GUI.Label(area, text, caption);
-        }
+        // 알림 판. 예전 좌표(x, width)의 가운데에 글자 길이만큼만 그린다.
+        void Label(float x, float y, float width, string text, Tone tone) =>
+            Note(x + width / 2, y, text, tone, width);
 
         static Vector2 ScreenPoint(Camera cam, Vector2 point)
         {
@@ -209,6 +205,10 @@ namespace MakingJam.NPC
             float scale = HudScale * 2.2f;
             var origin = new Vector3(Screen.width - Side * HudScale - (MapArea.width + 6) * scale,
                 Screen.height - Bottom * HudScale - (MapArea.height + 6) * scale, 0);
+            // 테두리 판은 다른 HUD 판과 선 굵기가 같도록 HUD 배율로 그린다.
+            GUI.matrix = Matrix4x4.Scale(new Vector3(HudScale, HudScale, 1));
+            Panel(new Rect(origin.x / HudScale + (MapArea.x - 6) * 2.2f, origin.y / HudScale + (MapArea.y - 6) * 2.2f,
+                (MapArea.width + 12) * 2.2f, (MapArea.height + 12) * 2.2f), Tone.Info);
             GUI.matrix = Matrix4x4.TRS(origin, Quaternion.identity, new Vector3(scale, scale, 1));
             DrawMap();
             GUI.matrix = previous;
@@ -216,7 +216,7 @@ namespace MakingJam.NPC
 
         void DrawMap()
         {
-            Fill(new Rect(MapArea.x - 6, MapArea.y - 6, MapArea.width + 12, MapArea.height + 12), Ink);
+            // 크림색 테두리 판(DrawCornerMap) 위에 맵 그림을 연하게 깐다.
             if (!mapLookedUp)
             {
                 mapLookedUp = true;
@@ -241,7 +241,7 @@ namespace MakingJam.NPC
             // 맵 그림을 못 찾았을 때만 분수대를 따로 그린다.
             if (!mapTexture) Block(new Vector2(-13.6f, -1.5f), new Vector2(2.6f, 1.3f));
             foreach (var actor in director.Residents)
-                if (actor && actor.isActiveAndEnabled && VisibleAtNight(actor.transform.position)) Dot(actor.transform.position, Color.white, 3);
+                if (actor && actor.isActiveAndEnabled && VisibleAtNight(actor.transform.position)) Dot(actor.transform.position, ResidentDot, 3);
             // 미션 아이콘: 고정 장치는 장치 그림(나무 위 고양이·사다리·풍선 노점), 바나나는 껍질.
             // 사고 중에는 깜빡이고, 증거 단계는 증거 그림, 쿨타임 중에는 회색으로 흐리게 보인다.
             var art = NpcArtLibrary.Load();
@@ -284,8 +284,7 @@ namespace MakingJam.NPC
         void NameAt(Vector2 feet, string text, Color color)
         {
             nameStyle ??= new GUIStyle(caption) { fontStyle = FontStyle.Bold, fontSize = 15 };
-            nameStyle.normal.textColor = nameStyle.hover.textColor = color;
-            GUI.Label(new Rect(feet.x - 40, feet.y + 1, 80, 21), text, nameStyle);
+            Outlined(new Rect(feet.x - 40, feet.y + 1, 80, 21), text, nameStyle, color, CreamText);
         }
 
         void DrawActors(Camera cam)
@@ -306,18 +305,10 @@ namespace MakingJam.NPC
             NameAt(hero, "나대용", new Color(.93f, .035f, .055f));
             if (!visible) return;
             NameAt(policeLabel, "정의로", new Color(.025f, .27f, .95f));
-            if (officer.Brain.State == NpcState.Investigating && director.Inspecting.HasValue)
-                Tag(pos.x - 36, pos.y - 122, 72, "조사 중…", new Color(.81f, .88f, 1f), new Color(.11f, .17f, .33f));
+            if (officer.Brain.Examining && director.Inspecting.HasValue)
+                Note(pos.x, pos.y - 134, "조사 중…", Tone.Plate, 132, 13);
         }
 
-        void Tag(float x, float y, float width, string text, Color fill, Color ink)
-        {
-            Rect area = new Rect(Mathf.Clamp(x, 0, Width - width), y, width, 20);
-            Fill(new Rect(area.x - 1.5f, area.y - 1.5f, area.width + 3, area.height + 3), new Color(.07f, .07f, .07f));
-            Fill(area, fill);
-            caption.normal.textColor = ink;
-            GUI.Label(area, text, caption);
-        }
 
         // #21의 코드 픽셀 껍질. 미리보기와 설치 완료 표시에 같은 텍스처를 사용한다.
         Texture2D BananaIcon()
@@ -364,46 +355,42 @@ namespace MakingJam.NPC
             GUI.color = Color.white;
         }
 
-        void Bar(float x, float y, float width, float progress, Color color)
-        {
-            x = Mathf.Clamp(x, 0, Width - width);
-            Fill(new Rect(x, y, width, 12), Ink);
-            Fill(new Rect(x + 2, y + 2, (width - 4) * Mathf.Clamp01(progress), 8), color);
-        }
-
         // 장치 위 상태 말풍선: Space 꾹 · 지나가길 기다리는 중 · 쿨타임 · 증거부터 치워야 해요
-        string DeviceHint(int i, out Color tint)
+        string DeviceHint(int i, out Tone tone)
         {
             var slot = slots[i];
-            tint = Gold;
+            tone = Tone.Info;
             switch (slot.Phase)
             {
                 case Phase.Placed:
                     return i == 0 ? "밟기를 기다리는 중" : "지나가길 기다리는 중";
                 case Phase.Slipping:
-                    tint = Coral;
+                    tone = Tone.Warn;
                     return "미끄러지는 중!";
                 case Phase.Incident:
-                    tint = Coral;
+                    tone = Tone.Warn;
                     int audience = slot.Incident != null ? slot.Incident.Audience : 0;
                     return solving == (NpcQuest)i ? "구출 중" : $"Space 구출 · 관객 {audience}명";
                 case Phase.Evidence:
-                    tint = Mint;
+                    tone = Tone.Good;
                     return "Space 꾹 증거 치우기";
             }
             if (i == 0) return null;
             float wait = slot.ReadyAt - director.Now;
-            tint = Color.white;
-            return wait > 0 ? $"쿨타임 {Mathf.CeilToInt(wait)}초" : "Space 꾹 꾸미기";
+            return wait > 0 ? $"쿨타임 {Mathf.CeilToInt(wait)}초" : "Space 꾹 연출하기";
         }
 
         void DrawAction(Camera cam)
         {
+            const float laneY = 444;
+            const float timingNoteY = laneY - NoteHeight - NoteGap;
+            // 하단 HUD(최대 108) 또는 타이밍 안내판 위에 말풍선 여백을 남긴다.
+            float hintBottom = (timing ? timingNoteY : Height - 108) - NoteGap;
             if (placingBanana)
             {
                 Vector2 p = ScreenPoint(cam, bananaPreview);
                 DrawPeel(p, true);
-                Bar(p.x - 45, p.y - 42, 90, (Time.time - startedAt) / BananaSeconds, Gold);
+                Bar(p.x - 45, p.y - 42, 90, (Time.time - startedAt) / BananaSeconds, BarGold);
             }
             for (int i = 0; i < slots.Length; i++)
             {
@@ -413,14 +400,20 @@ namespace MakingJam.NPC
                 if (!VisibleAtNight(world)) continue;
                 Vector2 p = ScreenPoint(cam, world);
                 if (i == 0 && slot.Phase == Phase.Placed && director.TrapArmed) DrawPeel(p, false);
-                string hint = DeviceHint(i, out var tint);
+                string hint = DeviceHint(i, out var tone);
                 if (hint == null) continue;
-                // 고정 장치는 플레이어가 가까이 있을 때만 '꾸미기'를 띄워 화면을 덜 가린다.
+                // 고정 장치는 플레이어가 가까이 있을 때만 '연출하기'를 띄워 화면을 덜 가린다.
                 if (slot.Phase == Phase.Idle &&
                     Vector2.Distance(player.transform.position, world) > NpcTuning.Px(260)) continue;
-                Label(p.x - 80, p.y + 26, 160, hint, tint);
-                if (slot.Phase == Phase.Evidence && cleaning == (NpcQuest)i)
-                    Bar(p.x - 60, p.y + 54, 120, cleanupProgress, Mint);
+                bool showBar = slot.Phase == Phase.Evidence && cleaning == (NpcQuest)i;
+                const int hintSize = 13;
+                float hintHeight = hintSize + 2 * NotePaddingY + (showBar ? 3 + 12 : 0);
+                float hintY = p.y + 24;
+                if (hintY + hintHeight > hintBottom)
+                    hintY = Mathf.Min(p.y - 24, hintBottom) - hintHeight;
+                var note = Note(p.x, hintY, hint, tone, 216, hintSize);
+                if (showBar)
+                    Bar(note.center.x - 50, note.yMax + 3, 100, cleanupProgress, BarMint);
             }
             if (Night)
             {
@@ -430,10 +423,11 @@ namespace MakingJam.NPC
             }
             if (timing)
             {
-                Label(323, 423, 314, "노란 구간에서 Space", Gold);
-                Fill(new Rect(323, 448, 314, 18), Ink);
-                Fill(new Rect(330 + 108, 451, 84, 12), Gold);
-                Fill(new Rect(328 + 300 * TimingPosition, 448, 4, 18), Color.white);
+                Note(Width / 2, timingNoteY, "노란 구간에서 Space", Tone.Plate);
+                var lane = new Rect(Width / 2 - 165, laneY, 330, 26);
+                Panel(lane, Tone.Info);
+                Fill(new Rect(lane.x + 8 + 115, lane.y + 7, 84, 12), BarGold);
+                Fill(new Rect(lane.x + 8 + 310 * TimingPosition, lane.y + 4, 4, 18), Outline);
             }
         }
 
@@ -452,7 +446,7 @@ namespace MakingJam.NPC
             {
                 if (!Playing)
                 {
-                    if (Strikes >= 3) Label(318, 163, 324, "들킴 3회 · 자작극이 발각됐습니다!", Coral);
+                    if (Strikes >= 3) Note(Width / 2, 163, "들킴 3회 · 자작극이 발각됐습니다!", Tone.Warn, 460, 16);
                     return;
                 }
                 var cam = Camera.main;
@@ -463,14 +457,15 @@ namespace MakingJam.NPC
                     string guide = solving == NpcQuest.Cat ? "고양이 구출 · Space를 14번 연타하세요" :
                         solving == NpcQuest.Ladder ? "사다리 구출 · 왼쪽부터 방향키를 순서대로 누르세요" :
                         "풍선 구출 · Space를 누르고 손이 풍선에 닿으면 떼세요";
-                    Label(260, 48, 440, guide, Gold);
+                    Note(Width / 2, 48, guide, Tone.Plate);
                     return;
                 }
                 DrawActors(cam);
                 DrawAction(cam);
                 DrawCornerMap();
                 DrawPlayHud();
-                if (Time.time < MessageUntil) Label(240, 110, 480, Message, Gold);
+                if (Time.time < MessageUntil) Note(Width / 2, 124, Message, Tone.Plate, 480);
+                float warningY = Height - 10 - NoteHeight;
                 if (director.ObserverCount > 0 && !director.Frozen)
                 {
                     var red = new Color(1f, .14f, .12f, director.OfficerObserving ? .85f : .55f);
@@ -478,14 +473,16 @@ namespace MakingJam.NPC
                     Fill(new Rect(0, Height - 4, Width, 4), red);
                     Fill(new Rect(0, 4, 4, Height - 8), red);
                     Fill(new Rect(Width - 4, 4, 4, Height - 8), red);
-                    string action = director.CleaningEvidence ? "치우는 중" : "꾸미는 중";
+                    string action = director.CleaningEvidence ? "치우는 중" : "연출하는 중";
                     string who = director.OfficerObserving ? "정의로 포함 " : "";
-                    Label(280, 506, 400, $"{who}{director.ObserverCount}명이 지금 보고 있어! ({action})", Coral);
+                    Note(Width / 2, warningY, $"{who}{director.ObserverCount}명이 지금 보고 있어! ({action})", Tone.Warn, 400);
+                    warningY -= NoteHeight + NoteGap;
                 }
                 int witnesses = 0;
                 foreach (var actor in director.Residents)
                     if (actor && actor.isActiveAndEnabled && actor.Brain.State == NpcState.Witness) witnesses++;
-                if (witnesses > 0) Label(300, 476, 360, $"목격자 {witnesses}명이 정의로에게 가는 중!", Coral);
+                if (witnesses > 0)
+                    Note(Width / 2, warningY, $"목격자 {witnesses}명이 정의로에게 가는 중!", Tone.Warn, 400);
             }
             finally
             {

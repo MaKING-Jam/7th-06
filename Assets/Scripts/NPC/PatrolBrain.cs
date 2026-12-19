@@ -40,6 +40,21 @@ namespace MakingJam.NPC
             State = NpcState.Chasing;
         }
 
+        public void Investigate(float seconds)
+        {
+            if (!Officer) return;
+            State = NpcState.Searching;
+            searchLeft = pursuitLeft = seconds;
+        }
+
+        public void PrioritizeVisit(int slot)
+        {
+            int index = baseRoute.Length + slot;
+            if (slot < 0 || index >= route.Length) return;
+            next = index;
+            wait = 0;
+        }
+
         public void SetVisits(Vector2[] stops)
         {
             route = new Vector2[baseRoute.Length + stops.Length];

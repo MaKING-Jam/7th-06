@@ -127,11 +127,14 @@ namespace MakingJam.NPC
             if (victim && (!Active(victim) || victim.Brain.IsWitness ||
                 residents == null || Array.IndexOf(residents, victim) < 0)) return false;
             if (callTimer > 0) ReleaseCrowd(false);
+            DismissGuests();
             Victim = victim;
             if (victim) victim.Brain.Fall();
             destination = position;
             pending = dispatchDelay;
             IncidentActive = true;
+            InviteGuests();
+            gatherAt = Time.time + .5f;
             Gather(position, crowdRadius, position, 0);
             return true;
         }
@@ -146,6 +149,7 @@ namespace MakingJam.NPC
                 foreach (var actor in residents)
                     if (Active(actor) && actor.Brain.IsWatching) actor.Applaud();
             IncidentActive = false;
+            if (permanentCount != 0) guestsLeaveAt = Time.time + 1.5f;
             ReleaseCrowd(rescued && impressive);
             if (officer && officer.Brain != null) officer.Brain.ResumePatrol();
             UpdateCount();

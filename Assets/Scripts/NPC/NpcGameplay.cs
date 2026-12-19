@@ -121,6 +121,19 @@ namespace MakingJam.NPC
             return (stop + (attemptIndex % 2) * stride + attemptIndex / 2) % count;
         }
 
+        public void PrioritizeStop(int stop)
+        {
+            if (stop < 0 || stop >= visitors.Length / 2) return;
+            for (int i = 2 * stop; i < 2 * stop + 2; i++)
+            {
+                var actor = visitors[i];
+                if (!Active(actor)) continue;
+                int slot = 0;
+                for (int k = 0; k < i; k++) if (visitors[k] == actor) slot++;
+                actor.Brain.PrioritizeVisit(slot);
+            }
+        }
+
         public bool IsVisitor(int stop, NpcAgent actor) =>
             actor && stop >= 0 && stop < visitors.Length / 2 &&
             (visitors[stop * 2] == actor || visitors[stop * 2 + 1] == actor);

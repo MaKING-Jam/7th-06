@@ -18,6 +18,16 @@ namespace MakingJam.NPC
             Require(assigned == 63, "three distinct pairs of regular visitors");
             CheckWitness();
             CheckOfficer();
+            var investigator = new PatrolBrain(true, Vector2.zero, null, 3);
+            investigator.Investigate(1.5f);
+            Require(investigator.State == NpcState.Searching, "investigation");
+            for (int i = 0; i < 16; i++) Step(investigator);
+            Require(investigator.State == NpcState.Patrol, "resume after investigation");
+            var visitor = new PatrolBrain(false, Vector2.zero, new[] { Vector2.left * 12 }, 5);
+            visitor.SetVisits(new[] { Vector2.right });
+            visitor.PrioritizeVisit(0);
+            for (int i = 0; i < 10; i++) Step(visitor);
+            Require(visitor.Position.x > .9f, "prioritize armed quest");
             CheckCrowd();
             CheckChaseAndVisits();
             Debug.Log("NPC patrol, vision, report and dispatch checks passed.");

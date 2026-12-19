@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace MakingJam.NPC
 {
-    // NPCTest only. Does not subscribe to the main game's input or event system.
+    // Main and NPCTest share spawning. Only the standalone scene uses debug controls.
     [RequireComponent(typeof(NpcDirector))]
     public sealed class NpcSandbox : MonoBehaviour
     {
@@ -59,11 +59,17 @@ namespace MakingJam.NPC
                     int index = x < -6 ? 0 : x > 6 ? 1 : 2;
                     if (stops[index]) continue;
                     stops[index] = trap.transform;
-                    trap.TryCatchResident = actor => director.IsVisitor(index, actor) &&
-                        director.BeginIncident(trap.transform.position, actor);
                 }
             }
             director.SetQuestStops(stops);
+            if (integrated)
+            {
+                var bridge = GetComponent<NpcTeamBridge>();
+                if (!bridge) bridge = gameObject.AddComponent<NpcTeamBridge>();
+                bridge.Connect(dummy.GetComponent<MakingJam.Player.PlayerController>(), stops);
+                director.CreateShopGuests(residentPrefab);
+                return;
+            }
             director.QuestStopReached += (index, actor) => visits |= 1 << index;
             director.AlertRaised += text =>
             {

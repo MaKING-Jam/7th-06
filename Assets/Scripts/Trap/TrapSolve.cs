@@ -9,7 +9,24 @@ public class TrapSolve : MonoBehaviour
 
     [SerializeField] GameObject miniGame;
 
+    public System.Func<bool> CanStart;
+    public System.Action<bool> Finished;
     private bool isPlayingGame;
+    public void Cancel()
+    {
+        if (!isPlayingGame) return;
+        isPlayingGame = false;
+        var cat = miniGame.GetComponent<MinigameCat>();
+        if (!cat) return;
+        cat.Finished -= OnFinished;
+        cat.Cancel();
+    }
+
+    void OnFinished(bool success)
+    {
+        Cancel();
+        Finished?.Invoke(success);
+    }
 
     private void Update()
     {
@@ -19,6 +36,9 @@ public class TrapSolve : MonoBehaviour
 
         if (Input.GetKeyDown(KeyCode.Space))
         {
+            if (CanStart != null && !CanStart()) return;
+            var cat = miniGame.GetComponent<MinigameCat>();
+            if (cat) cat.Finished += OnFinished;
             miniGame.GetComponent<MiniGame>().StartGame();
 
             isPlayingGame = true;

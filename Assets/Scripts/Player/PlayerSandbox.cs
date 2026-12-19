@@ -14,6 +14,7 @@ namespace MakingJam.Player
         float hideCallAt;
         string callMessage;
         static readonly string[] RoundNames = { "아침", "낮", "밤" };
+        public bool NpcLinked { get; set; }
         float releaseAt;
         string status;
         Font font;
@@ -63,6 +64,7 @@ namespace MakingJam.Player
 
         void OnBanana(Vector2 position)
         {
+            if (NpcLinked) return;
             status = "바나나 설치 중";
             player.SetInstalling(true);
             releaseAt = Time.time + 1f;
@@ -70,6 +72,7 @@ namespace MakingJam.Player
 
         void OnInteract(PlayerInteractionTarget target)
         {
+            if (NpcLinked) return;
             status = target.name + " 구출 연습";
             player.SetMinigame(true);
             releaseAt = Time.time + 2f;
@@ -152,9 +155,10 @@ namespace MakingJam.Player
             }
             if (megaphone)
             {
+                string key = NpcLinked ? "Q" : "E";
                 int wait = Mathf.CeilToInt(megaphone.CooldownRemaining);
-                string item = wait > 0 ? $"E  확성기  {wait}초" :
-                    player.CanAct ? "E  확성기  준비" : "E  확성기  사용 불가";
+                string item = wait > 0 ? $"{key}  확성기  {wait}초" :
+                    player.CanAct ? $"{key}  확성기  준비" : $"{key}  확성기  사용 불가";
                 Badge(new Rect(Screen.width - 210 * scale, 8 * scale, 200 * scale, 32 * scale),
                     item, wait == 0 && player.CanAct ? Color.cyan : Color.white);
                 if (Time.time < hideCallAt)
@@ -166,6 +170,7 @@ namespace MakingJam.Player
                 Badge(new Rect(Screen.width / 2f + (i - 1.5f) * 110 * scale, 8 * scale,
                     108 * scale, 32 * scale), Zones[i], i == zone ? Color.cyan : Color.gray);
 
+            if (NpcLinked) { GUI.color = oldColor; return; }
             Vector3 point = Camera.main.WorldToScreenPoint(player.transform.position);
             string hint = status ?? (nearby ? "Space  " + nearby.name : "나대용");
             float x = Mathf.Clamp(point.x, 90 * scale, Screen.width - 90 * scale);

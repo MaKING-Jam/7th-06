@@ -17,8 +17,7 @@ namespace MakingJam.NPC
         public float LastRepeatFactor { get; private set; } = 1;
         public int UsesThisRound(NpcQuest quest) => uses[(int)quest];
         bool started;
-        public float LastSetupBonus { get; private set; } = 1;
-        public event Action<NpcQuest, float> SetupCompleted;
+        public event Action<NpcQuest> SetupCompleted;
         public event Action<int, NpcAgent> QuestStopReached;
 
         void Start()
@@ -47,6 +46,7 @@ namespace MakingJam.NPC
         {
             if (!isActiveAndEnabled || Installing) return false;
             SetAction(true, quest, NpcTuning.CleanupGain);
+            attempt.Cleanup = true;
             return true;
         }
 
@@ -55,18 +55,16 @@ namespace MakingJam.NPC
             if (Installing && !pendingQuest.HasValue) SetAction(false, null, 0);
         }
 
-        public float BananaMultiplier(Vector2 position) => NpcTuning.BananaMultiplier(OfficerDistance(position));
+        // 정의로 근처 배수는 장치 4종 모두 구출한 순간 정의로와의 거리로 정한다.
+        public float NearOfficerMultiplier(Vector2 position) => NpcTuning.NearOfficerMultiplier(OfficerDistance(position));
 
-        // 배수는 구출이 끝날 때가 아니라 설치한 순간에 정한다.
-        public float CompleteSetup(Vector2 position)
+        public void CompleteSetup()
         {
-            if (!pendingQuest.HasValue || !Installing) return 1;
+            if (!pendingQuest.HasValue || !Installing) return;
             var quest = pendingQuest.Value;
             LastRepeatFactor = NpcTuning.RepeatFactor(uses[(int)quest]++);
-            LastSetupBonus = quest == NpcQuest.Banana ? BananaMultiplier(position) : 1;
             SetAction(false, null, 0);
-            SetupCompleted?.Invoke(quest, LastSetupBonus);
-            return LastSetupBonus;
+            SetupCompleted?.Invoke(quest);
         }
 
         void ResetQuestHistory()
@@ -74,14 +72,13 @@ namespace MakingJam.NPC
             pendingQuest = null;
             Array.Clear(uses, 0, uses.Length);
             LastRepeatFactor = 1;
-            LastSetupBonus = 1;
         }
 
         // ---- 단골 주민 ----
-        // 고정 장치 세 곳을 차례로 도는 단골 주민 2명. 이들이 들러야 고정 장치 사고가 터진다.
+        // 고정 장치 세 곳을 차례로 도는 단골 주민 2명. 장치 사고는 아무 주민이나 80px 안에 들어오면 터지고,
+        // 단골 주민은 그 장치에 사람이 꼭 지나가게 해 준다.
         NpcAgent[] questWalkers = Array.Empty<NpcAgent>();
         int[] stopSlots = Array.Empty<int>();
-        bool[] inside = Array.Empty<bool>();
         public IReadOnlyList<NpcAgent> QuestWalkers => questWalkers;
 
         public void SetQuestStops(params Transform[] stops)
@@ -102,7 +99,6 @@ namespace MakingJam.NPC
                 foreach (var actor in pool)
                     if (Active(actor) && walkers.Count < 2) walkers.Add(actor);
             questWalkers = walkers.ToArray();
-            inside = new bool[questWalkers.Length * count];
 
             // 장치 사이에 경유점을 둬서 공사장 펜스와 분수를 돌아간다. 각 장치 바로 앞에 경유점이 있다.
             var path = new List<Vector2>();
@@ -143,23 +139,18 @@ namespace MakingJam.NPC
             if (best) best.Brain.PrioritizeVisit(Mathf.Max(0, stopSlots[stop] - 1));
         }
 
-        public bool IsVisitor(int stop, NpcAgent actor) =>
-            actor && stop >= 0 && Array.IndexOf(questWalkers, actor) >= 0;
-
+        // 걷고 있는 주민이 고정 장치 80px 안에 있으면 알린다. 꾸며진 장치인지는 받는 쪽이 판단한다.
         void CheckVisits()
         {
             int count = fixedQuestStops?.Length ?? 0;
-            for (int w = 0; w < questWalkers.Length; w++)
-            for (int stop = 0; stop < count; stop++)
+            if (count == 0 || residents == null) return;
+            foreach (var actor in residents)
             {
-                int i = w * count + stop;
-                var actor = questWalkers[w];
-                bool near = fixedQuestStops[stop] && Active(actor) &&
-                    actor.Brain.State == NpcState.Patrol &&
-                    Vector2.Distance(actor.Brain.Position, fixedQuestStops[stop].position) <= 0.45f;
-                bool entered = near && !inside[i];
-                inside[i] = near;
-                if (entered) QuestStopReached?.Invoke(stop, actor);
+                if (!Active(actor) || actor.Brain.State != NpcState.Patrol || actor.Brain.IsWitness || IsGuest(actor)) continue;
+                for (int stop = 0; stop < count; stop++)
+                    if (fixedQuestStops[stop] &&
+                        Vector2.Distance(actor.Brain.Position, fixedQuestStops[stop].position) <= NpcTuning.TrapTrigger)
+                        QuestStopReached?.Invoke(stop, actor);
             }
         }
 

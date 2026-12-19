@@ -16,7 +16,7 @@ namespace MakingJam.Items
         // NPC 담당 코드에서 발동 위치, 반경, 의심 증가량을 받는다.
         public event Action<Vector2, float, float> Used;
         public float CooldownRemaining => Mathf.Max(0f, readyAt - Time.time);
-        public KeyCode CallKey { get; set; } = KeyCode.E;
+        public KeyCode CallKey { get; set; } = KeyCode.Q;
         public float Cooldown { get => cooldownSeconds; set => cooldownSeconds = Mathf.Max(0, value); }
         float readyAt;
 

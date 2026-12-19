@@ -6,6 +6,7 @@ namespace MakingJam.NPC
     {
         GUIStyle caption;
         Font hudFont;
+        Texture2D bananaIcon;
         static readonly Color Ink = new Color(.045f, .075f, .15f, .94f);
         static readonly Color Gold = new Color(1f, .84f, .32f);
         static readonly Color Coral = new Color(1f, .36f, .33f);
@@ -75,18 +76,66 @@ namespace MakingJam.NPC
             Label(pos.x - 42, pos.y - 60, 84, title, officer.Brain.State == NpcState.Patrol ? Blue : Coral);
         }
 
+        // 임시 픽셀 껍질. 미리보기와 설치 완료 표시에 같은 텍스처를 사용한다.
+        void DrawPeel(Vector2 p, bool preview)
+        {
+            if (!bananaIcon)
+            {
+                string[] pixels = {
+                    "       ##       ",
+                    "      #oo#      ",
+                    "      #yy#      ",
+                    "      #wy#      ",
+                    "     #wwyy#     ",
+                    "    #wwyoyy#    ",
+                    "  ##wwyy#oyy##  ",
+                    "##wwyy#yy#oyyy##",
+                    "#yyyoo#wy#oooyy#",
+                    "######wyy###### ",
+                    "    #wyy#       ",
+                    "    #yo#        ",
+                    "     ##         "
+                };
+                bananaIcon = new Texture2D(16, pixels.Length, TextureFormat.RGBA32, false)
+                    { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+                for (int y = 0; y < pixels.Length; y++)
+                for (int x = 0; x < pixels[y].Length; x++)
+                    bananaIcon.SetPixel(x, pixels.Length - 1 - y, pixels[y][x] switch
+                    {
+                        '#' => new Color(.22f, .12f, .04f),
+                        'o' => new Color(1f, .55f, .04f),
+                        'y' => new Color(1f, .88f, .08f),
+                        'w' => new Color(1f, 1f, .78f),
+                        _ => Color.clear
+                    });
+                bananaIcon.Apply(false, true);
+            }
+            GUI.color = new Color(1, 1, 1, preview ? .55f : 1f);
+            GUI.DrawTexture(new Rect(p.x - 16, p.y - 6, 32, 26), bananaIcon);
+            GUI.color = Color.white;
+        }
+
         void DrawAction(Camera cam)
         {
+            if (placingBanana)
+            {
+                Vector2 p = ScreenPoint(cam, bananaPreview);
+                DrawPeel(p, true);
+                float x = Mathf.Clamp(p.x - 45, 0, Width - 90);
+                float progress = Mathf.Clamp01((Time.time - startedAt) / BananaSeconds);
+                Fill(new Rect(x, p.y - 42, 90, 12), Ink);
+                Fill(new Rect(x + 2, p.y - 40, 86 * progress, 8), Gold);
+            }
             if (armed.HasValue)
             {
                 Vector2 p = ScreenPoint(cam, site);
-                if (armed == NpcQuest.Banana) Fill(new Rect(p.x - 9, p.y - 4, 18, 8), Gold);
+                if (armed == NpcQuest.Banana && director.TrapArmed) DrawPeel(p, false);
                 string hint = director.IncidentActive ? (solving ? "구출 중" : "Space  구출") : "주민 기다리는 중";
-                Label(p.x - 68, p.y + 14, 136, hint, Gold);
+                Label(p.x - 68, p.y + 22, 136, hint, Gold);
             }
-            if (timing || placingBanana || cleanupAt > 0)
+            if (timing || cleanupAt > 0)
             {
-                Label(323, 423, 314, timing ? "노란 구간에서 Space" : placingBanana ? "바나나 설치 중" : "증거 치우는 중", Gold);
+                Label(323, 423, 314, timing ? "노란 구간에서 Space" : "증거 치우는 중", Gold);
                 Fill(new Rect(323, 448, 314, 18), Ink);
                 if (timing)
                 {
@@ -95,7 +144,7 @@ namespace MakingJam.NPC
                 }
                 else
                 {
-                    float progress = placingBanana ? (Time.time - startedAt) / .55f : (Time.time - cleanupAt) / .8f;
+                    float progress = (Time.time - cleanupAt) / .8f;
                     Fill(new Rect(330, 451, 300 * Mathf.Clamp01(progress), 12), Blue);
                 }
             }
@@ -126,7 +175,9 @@ namespace MakingJam.NPC
                 DrawMap();
                 Label(10, 44, 200, $"들킴  {Strikes} / 3     관객  {director.AudienceCount}명", Color.white);
                 if (Time.time < MessageUntil) Label(240, 78, 480, Message, Gold);
-                string banana = ready[0] > Time.time ? $"바나나 {Mathf.CeilToInt(ready[0] - Time.time)}초" : "E 꾹  바나나";
+                string banana = placingBanana ? "바나나 설치 중" : director.TrapArmed ? "E 꾹  바나나 옮기기" :
+                    armed == NpcQuest.Banana ? "바나나 사고" :
+                    ready[0] > Time.time ? $"바나나 {Mathf.CeilToInt(ready[0] - Time.time)}초" : "E 꾹  바나나";
                 Label(0, 508, 960, $"WASD 이동     |     {banana}     |     Q 확성기     |     Space 꾹 설치·증거 치우기     |     Space 구출", Color.white);
             }
             finally

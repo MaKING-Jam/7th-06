@@ -155,7 +155,7 @@ namespace MakingJam.Player
             }
             if (megaphone)
             {
-                string key = NpcLinked ? "Q" : "E";
+                string key = megaphone.CallKey.ToString();
                 int wait = Mathf.CeilToInt(megaphone.CooldownRemaining);
                 string item = wait > 0 ? $"{key}  확성기  {wait}초" :
                     player.CanAct ? $"{key}  확성기  준비" : $"{key}  확성기  사용 불가";
@@ -179,7 +179,7 @@ namespace MakingJam.Player
             Badge(new Rect(x - 90 * scale, y, 180 * scale, 29 * scale), hint,
                 nearby || status != null ? Color.yellow : Color.cyan);
             Badge(new Rect(0, Screen.height - 34 * scale, Screen.width, 34 * scale),
-                "WASD  이동     |     Shift  바나나     |     Space  노란 마름모와 상호작용     |     Esc  취소     |     짙은 남색  장애물", Color.white);
+                "WASD  이동     |     E  바나나 연습     |     Space  노란 마름모와 상호작용     |     Esc  취소", Color.white);
             GUI.color = oldColor;
         }
     }

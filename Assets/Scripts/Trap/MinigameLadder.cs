@@ -15,6 +15,8 @@ public class MinigameLadder : MiniGame
 
     [SerializeField] GameObject Panel;
 
+    [SerializeField] Slider Timer;
+
     private readonly KeyCode[] arrowPool = {
         KeyCode.UpArrow,
         KeyCode.DownArrow,
@@ -58,6 +60,9 @@ public class MinigameLadder : MiniGame
                 break;
             }
         }
+
+
+        Timer.value = remainingTime / timeLimit;
     }
 
     public override void StartGame()

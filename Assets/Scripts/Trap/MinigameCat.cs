@@ -13,6 +13,8 @@ public class MinigameCat : MiniGame
 
     [SerializeField] GameObject Slider;
 
+    [SerializeField] Slider Timer;
+
     private float gauge;
     private float gauge_max = 1f;
 
@@ -58,6 +60,8 @@ public class MinigameCat : MiniGame
         }
 
         Slider.GetComponentInChildren<Slider>().value = gauge;
+
+        Timer.value = remainingTime / time_limit;
     }
 
     public override void StartGame()

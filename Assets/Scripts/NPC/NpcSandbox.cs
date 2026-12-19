@@ -14,7 +14,7 @@ namespace MakingJam.NPC
         float alertUntil;
         string alert;
         readonly Transform[] stops = new Transform[3];
-        string notice = "Hold SPACE in a cone to simulate installation";
+        string notice = "시야 안에서 Space를 누르고 있으면 설치 행동을 테스트합니다.";
 
         void Start()
         {
@@ -53,12 +53,12 @@ namespace MakingJam.NPC
             director.TrapTriggered += actor =>
             {
                 accident = actor.transform.position;
-                notice = "Trap triggered";
+                notice = "주민이 함정을 밟았습니다.";
             };
             director.Detected += actor =>
             {
                 strikes++;
-                notice = actor.IsOfficer ? "Spotted by officer" : "Witness reported to officer";
+                notice = actor.IsOfficer ? "정의로가 직접 목격했습니다." : "주민이 정의로에게 신고했습니다.";
             };
             director.OfficerArrived += point => notice = "Officer arrived at the scene";
         }
@@ -86,38 +86,72 @@ namespace MakingJam.NPC
             if (Input.GetKeyDown(KeyCode.F) && director.BeginIncident(dummy.position))
             {
                 accident = dummy.position;
-                notice = "Incident! Officer dispatch in 6 seconds";
+                notice = "사고 발생 · 6초 후 정의로 출동";
             }
             if (Input.GetKeyDown(KeyCode.R))
             {
                 director.ResolveIncident(true, Input.GetKey(KeyCode.LeftShift));
-                notice = "Resolved. Patrol resumed";
+                notice = "구출 완료 · 순찰 재개";
             }
+        }
+
+        GUIStyle text;
+        Font font;
+        static readonly string[] StopNames = { "고양이", "사다리", "풍선" };
+
+        void Badge(Rect rect, string value, Color color)
+        {
+            GUI.color = new Color(0.02f, 0.04f, 0.09f, 0.92f);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = Color.white;
+            text.normal.textColor = color;
+            GUI.Label(rect, value, text);
         }
 
         void OnGUI()
         {
-            if (!director || !director.Officer) return;
-            GUI.Box(new Rect(10, 10, 590, 126), "TEST ONLY    WASD Move    SPACE Mock setup    F Simulate accident    R Simulate rescue");
-            GUI.Label(new Rect(24, 34, 500, 22), "Officer (auto): " + director.Officer.Brain.State +
-                "     Detected: " + strikes + (director.Installing ? "     INSTALLING" : ""));
-            GUI.Label(new Rect(24, 54, 500, 22), notice);
-            GUI.Label(new Rect(24, 76, 540, 22), "1/2/3 Round   E Call   B Trap     Audience " +
-                director.AudienceCount +
-                (director.TrapArmed ? "    Trap armed" : ""));
-            GUI.Label(new Rect(24, 98, 565, 22), $"Repeat suspicion x{director.SetupSuspicionMultiplier:F2}    Last banana x{director.LastSetupBonus:F2}    Shift+R Perfect");
-            if (Time.time < alertUntil)
-                GUI.Box(new Rect(Screen.width / 2f - 145, 143, 290, 30), alert);
-            if (!Camera.main) return;
-            for (int i = 0; i < stops.Length; i++)
+            if (!director || !director.Officer || Screen.height == 0) return;
+            if (text == null)
             {
-                var pt = Camera.main.WorldToScreenPoint(stops[i].position);
-                GUI.Box(new Rect(pt.x - 42, Screen.height - pt.y - 12, 84, 24),
-                    stops[i].name + ((visits & (1 << i)) != 0 ? " OK" : ""));
+                font = Font.CreateDynamicFontFromOSFont(
+                    new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 20);
+                text = new GUIStyle(GUI.skin.label) { font = font, alignment = TextAnchor.MiddleCenter };
             }
-            if (!director.IncidentActive) return;
-            var p = Camera.main.WorldToScreenPoint(accident);
-            GUI.Box(new Rect(p.x - 16, Screen.height - p.y - 16, 32, 32), "!");
+            int w = Screen.width, h = Screen.height;
+            int size = Mathf.Clamp(Mathf.RoundToInt(Mathf.Min(w / 64f, h / 36f)), 11, 32);
+            int row = size * 2;
+            text.fontSize = size;
+            var old = GUI.color;
+            var mint = new Color(0.45f, 1, 0.84f);
+            string action = director.Installing ? "설치 중" : director.TrapArmed ? "함정 대기" : "대기";
+            Badge(new Rect(0, 0, w, row),
+                $"NPC 테스트     정의로 {director.Officer.Brain.State}     들킴 {strikes}     관객 {director.AudienceCount}     {action}     의심 ×{director.SetupSuspicionMultiplier:0.##}     보너스 ×{director.LastSetupBonus:0.##}", mint);
+            Badge(new Rect(0, row, w, row), Time.time < alertUntil ? alert : notice,
+                Time.time < alertUntil ? Color.yellow : Color.white);
+            Badge(new Rect(0, h - row, w, row),
+                "WASD 이동    Space 설치    B 함정    E 확성기    1·2·3 라운드    F 사고    R 구출    Shift+R 완벽 구출", Color.white);
+            var cam = Camera.main;
+            if (cam)
+            {
+                for (int i = 0; i < stops.Length; i++)
+                {
+                    var pt = cam.WorldToScreenPoint(stops[i].position);
+                    bool visited = (visits & (1 << i)) != 0;
+                    Badge(new Rect(Mathf.Round(pt.x) - size * 3, h - Mathf.Round(pt.y) - row, size * 6, row),
+                        StopNames[i] + (visited ? " OK" : ""), visited ? mint : Color.white);
+                }
+                if (director.IncidentActive)
+                {
+                    var p = cam.WorldToScreenPoint(accident);
+                    Badge(new Rect(p.x - size, h - p.y - size, row, row), "!", Color.yellow);
+                }
+            }
+            GUI.color = old;
+        }
+
+        void OnDestroy()
+        {
+            if (font) Destroy(font);
         }
     }
 }

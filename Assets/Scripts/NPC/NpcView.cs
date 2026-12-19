@@ -47,17 +47,28 @@ namespace MakingJam.NPC
                 baseScale = marker.localScale;
                 baseOffset = marker.localPosition;
             }
-            const int size = 128;
-            mask = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            float threshold = Mathf.Cos(agent.Angle * Mathf.Deg2Rad * 0.5f);
+            // Fade just the outer pixel instead of magnifying a binary edge.
+            const int size = 384;
+            const float radius = size / 2f;
+            mask = new Texture2D(size, size, TextureFormat.RGBA32, true)
+            {
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Trilinear
+            };
+            float half = agent.Angle * Mathf.Deg2Rad * 0.5f;
+            float sine = Mathf.Sin(half), cosine = Mathf.Cos(half);
             var data = new Color32[size * size];
             for (int i = 0; i < data.Length; i++)
             {
-                var p = new Vector2(i % size + 0.5f, i / size + 0.5f) / (size / 2f) - Vector2.one;
-                if (p.sqrMagnitude <= 1 && p.normalized.x >= threshold) data[i] = Color.white;
+                float x = i % size + 0.5f - radius;
+                float y = i / size + 0.5f - radius;
+                float arc = radius - Mathf.Sqrt(x * x + y * y);
+                float side = agent.Angle >= 360 ? radius : x * sine - Mathf.Abs(y) * cosine;
+                float coverage = Mathf.Clamp01(Mathf.Min(arc, side) + 0.5f);
+                data[i] = new Color32(255, 255, 255, (byte)(255 * coverage));
             }
             mask.SetPixels32(data);
-            mask.Apply(false, true);
+            mask.Apply(true, true);
             sector = Sprite.Create(mask, new Rect(0, 0, size, size), Vector2.one * 0.5f,
                 size / 2f, 0, SpriteMeshType.FullRect);
             cone = Part("Sight", sector, 1);

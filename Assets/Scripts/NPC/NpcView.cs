@@ -94,6 +94,7 @@ namespace MakingJam.NPC
             cone.color = new Color(tint.r, tint.g, tint.b, 0.27f);
             cone.transform.right = brain.Facing;
             gauge.enabled = track.enabled = ratio > 0;
+            if (brain.State == NpcState.Responding || brain.Pursuing) cone.color = new Color(1f, .25f, .18f, .32f);
             gauge.color = tint;
             gauge.transform.localPosition = new Vector3(0.3f * (ratio - 1), 0.45f, 0);
             gauge.transform.localScale = new Vector3(0.6f * ratio, 0.065f, 1);

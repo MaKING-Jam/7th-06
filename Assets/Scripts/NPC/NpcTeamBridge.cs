@@ -74,6 +74,7 @@ namespace MakingJam.NPC
 
         void OnDestroy()
         {
+            if (hudFont) Destroy(hudFont);
             if (game) { game.RoundStarted -= OnRound; game.GameEnded -= StopRound; }
             if (player) player.BananaRequested -= OnBanana;
             if (megaphone) megaphone.Used -= Call;

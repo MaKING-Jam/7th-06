@@ -70,6 +70,7 @@ namespace MakingJam.NPC
         public bool IncidentActive { get; private set; }
         public bool Installing { get; private set; }
         public NpcAgent Officer => officer;
+        public System.Collections.Generic.IReadOnlyList<NpcAgent> Residents => residents ?? Array.Empty<NpcAgent>();
         public Transform Player { get => player; set => player = value; }
 
         bool HasOfficer => officer && officer.IsOfficer && officer.isActiveAndEnabled;

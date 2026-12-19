@@ -39,7 +39,8 @@ namespace MakingJam.NPC
         public bool Busy => State == NpcState.Responding || State == NpcState.OnSite || State == NpcState.Investigating;
         public bool Incapacitated => State == NpcState.Victim || State == NpcState.Sliding || State == NpcState.Stunned;
 
-        // 증거 조사: delay초 서 있다가 증거로 걸어가 FoundTolerance 안에 닿으면 Found.
+        // 증거 조사: 증거 위(FoundTolerance 안)까지 걸어간 뒤 그 자리에서 delay초 조사하고 Found.
+        // 플레이어는 정의로가 도착해 조사를 마치기 전에 치우면 된다.
         public void Inspect(Vector2 evidence, float delay)
         {
             if (!Officer) return;
@@ -47,6 +48,9 @@ namespace MakingJam.NPC
             inspectDelay = Math.Max(0, delay);
             State = NpcState.Investigating;
         }
+
+        // 증거 위에 올라서서 조사하는 중. 걸어가는 동안은 false.
+        public bool Examining => State == NpcState.Investigating && onEvidence;
 
         public Vector2 InspectTarget => inspectTarget;
 
@@ -82,6 +86,7 @@ namespace MakingJam.NPC
         float gatherRemaining;
         Vector2 inspectTarget;
         float inspectDelay;
+        bool onEvidence;
         Vector2 slideDirection;
         float slideLeft, stunLeft;
         bool slideIsVictim;
@@ -319,15 +324,16 @@ namespace MakingJam.NPC
             }
             else if (State == NpcState.Investigating)
             {
-                if (inspectDelay > 0)
+                onEvidence = Move(inspectTarget, InspectSpeed * dt, FoundTolerance);
+                if (onEvidence)
                 {
-                    inspectDelay -= dt;
-                    LookAt(inspectTarget);
-                }
-                else if (Move(inspectTarget, InspectSpeed * dt, FoundTolerance))
-                {
-                    ResumePatrol();
-                    return NpcSignal.Found;
+                    if (inspectDelay > 0) inspectDelay -= dt;
+                    else
+                    {
+                        onEvidence = false;
+                        ResumePatrol();
+                        return NpcSignal.Found;
+                    }
                 }
             }
             else if (State == NpcState.Patrol && route.Length > 0)

@@ -293,11 +293,20 @@ namespace MakingJam.NPC
         {
             var police = new PatrolBrain(true, Vector2.zero, null, 0) { InspectSpeed = 1, FoundTolerance = .4f };
             police.Inspect(Vector2.right * 2, 3);
-            for (int i = 0; i < 29; i++) Require(Step(police) == NpcSignal.None, "wait before inspecting");
-            Require(police.Position == Vector2.zero, "stand still while waiting");
+            // 먼저 증거 위까지 걸어간다. 도착 전에는 조사 중이 아니다.
+            for (int i = 0; i < 16; i++)
+            {
+                Require(Step(police) == NpcSignal.None, "walk before inspecting");
+                Require(!police.Examining || Vector2.Distance(police.Position, Vector2.right * 2) <= .4f, "examine only on evidence");
+            }
+            Require(police.Examining && police.Position.x > 1.5f, "standing on evidence");
+            // 증거 위에서 3초 조사한 뒤 한 번만 찾는다.
+            Vector2 spot = police.Position;
+            for (int i = 0; i < 29; i++) Require(Step(police) == NpcSignal.None, "examine before found");
+            Require(police.Position == spot, "stay on evidence while examining");
             int found = 0;
             for (int i = 0; i < 40; i++) if (Step(police) == NpcSignal.Found) found++;
-            Require(found == 1 && police.State == NpcState.Patrol, "evidence found once");
+            Require(found == 1 && police.State == NpcState.Patrol && !police.Examining, "evidence found once");
         }
 
         // 바나나: 감속 없이 일정 속도로 미끄러진 뒤 멈추고, 부딪힌 주민은 5초 기절한다.

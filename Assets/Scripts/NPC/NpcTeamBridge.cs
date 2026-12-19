@@ -82,7 +82,7 @@ namespace MakingJam.NPC
                 install.Finish = ok => FinishPlacement(quest, trap.transform.position, ok);
                 trap.TryCatchResident = actor => TryCatch(index, actor);
                 solve.CanStart = () => StartRescue(quest);
-                solve.Finished = ok => Finish(quest, ok ? Outcome.Player : Outcome.Miss);
+                solve.Finished = ok => Finish(quest, ok!="Miss" ? Outcome.Player : Outcome.Miss);
             }
             director.QuestStopReached += OnVisit;
             director.TrapTriggered += OnBananaHit;
@@ -164,7 +164,7 @@ namespace MakingJam.NPC
         {
             trap.GetComponent<TrapSolve>().Cancel();
             trap.currentState = TrapController.state.Init;
-            trap.Text_Space.SetActive(trap.isInteractable);
+            if(trap.Text_Space != null) trap.Text_Space.SetActive(trap.isInteractable);
             trap.Slider.SetActive(false);
         }
 
@@ -271,7 +271,7 @@ namespace MakingJam.NPC
             var trap = traps[index];
             if (!trap || trap.currentState != TrapController.state.Installed || !TryCatch(index, actor)) return;
             trap.CompleteState();
-            trap.Text_Space.SetActive(trap.isInteractable);
+            if (trap.Text_Space != null) trap.Text_Space.SetActive(trap.isInteractable);
         }
 
         void OnBananaHit(NpcAgent victim)
@@ -363,7 +363,7 @@ namespace MakingJam.NPC
                 var trap = traps[(int)quest - 1];
                 trap.GetComponent<TrapSolve>().Cancel();
                 trap.currentState = TrapController.state.Solved;
-                trap.Text_Space.SetActive(false);
+                if (trap.Text_Space != null) trap.Text_Space.SetActive(false);
             }
             if (inspect) director.RequestInspection(quest, slot.Site, delay);
         }

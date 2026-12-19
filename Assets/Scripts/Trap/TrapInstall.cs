@@ -52,7 +52,7 @@ public class TrapInstall : MonoBehaviour
     {
         Debug.Log("Install Completed");
 
-        trap.Text_Space.SetActive(false);
+        if(trap.Text_Space != null) trap.Text_Space.SetActive(false);
 
         trap.Slider.SetActive(false);
 

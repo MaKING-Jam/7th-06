@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-public class MinigameBalloon : MonoBehaviour, MiniGame
+public class MinigameBalloon : MiniGame
 {
     [SerializeField] private Slider Slider_Balloon;
     [SerializeField] private Slider Slider_Hand;
@@ -21,6 +21,11 @@ public class MinigameBalloon : MonoBehaviour, MiniGame
 
     private string result;
 
+    public override void Cancel()
+    {
+        isPlaying = false;
+        Panel.SetActive(false);
+    }
 
     void Update()
     {
@@ -68,7 +73,7 @@ public class MinigameBalloon : MonoBehaviour, MiniGame
         }
     }
 
-    public void StartGame()
+    public override void StartGame()
     {
         Slider_Balloon.value = Slider_Balloon.minValue;
         Slider_Hand.value = Slider_Hand.minValue;
@@ -83,6 +88,7 @@ public class MinigameBalloon : MonoBehaviour, MiniGame
         isPlaying = false;
 
         Debug.Log(result);
+        Finish(result);
 
         Panel.SetActive(false);
     }

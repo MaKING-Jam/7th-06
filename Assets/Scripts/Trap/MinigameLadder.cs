@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
 
-public class MinigameLadder : MonoBehaviour, MiniGame
+public class MinigameLadder : MiniGame
 {
     [SerializeField] private float timeLimit = 6.0f;
 
@@ -31,6 +31,12 @@ public class MinigameLadder : MonoBehaviour, MiniGame
 
     private string result;
 
+    public override void Cancel()
+    {
+        isPlaying = false;
+        Panel.SetActive(false);
+    }
+
 
     void Update()
     {
@@ -54,7 +60,7 @@ public class MinigameLadder : MonoBehaviour, MiniGame
         }
     }
 
-    public void StartGame()
+    public override void StartGame()
     {
         targetSequence.Clear();
         currentIndex = 0;
@@ -112,6 +118,7 @@ public class MinigameLadder : MonoBehaviour, MiniGame
         }
 
         Debug.Log(result);
+        Finish(result);
 
         Panel.SetActive(false);
     }

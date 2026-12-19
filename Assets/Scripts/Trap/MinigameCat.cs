@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-public class MinigameCat : MonoBehaviour, MiniGame
+public class MinigameCat : MiniGame
 {
     [SerializeField] float down_speed;
 
@@ -18,8 +18,7 @@ public class MinigameCat : MonoBehaviour, MiniGame
 
     private float remainingTime;
 
-    public event System.Action<bool> Finished;
-    public void Cancel()
+    public override void Cancel()
     {
         isGameActive = false;
         Slider.SetActive(false);
@@ -40,7 +39,7 @@ public class MinigameCat : MonoBehaviour, MiniGame
         if (remainingTime <= 0f)
         {
             remainingTime = 0f;
-            EndGame(false);
+            EndGame();
             return;
         }
 
@@ -54,14 +53,14 @@ public class MinigameCat : MonoBehaviour, MiniGame
             if (gauge >= gauge_max)
             {
                 gauge = gauge_max;
-                EndGame(true);
+                EndGame();
             }
         }
 
         Slider.GetComponentInChildren<Slider>().value = gauge;
     }
 
-    public void StartGame()
+    public override void StartGame()
     {
         gauge = 0f;
 
@@ -72,20 +71,26 @@ public class MinigameCat : MonoBehaviour, MiniGame
         Slider.SetActive(true);
     }
 
-    public void EndGame(bool isSuccess)
+    public void EndGame()
     {
         isGameActive = false;
 
-        if (isSuccess)
+        if (time_limit - remainingTime <= 2.6f )
         {
             Debug.Log("Perfect Rescue!");
+            Finish("Perfect");
+        }
+        else if (gauge < gauge_max)
+        {
+            Debug.Log("Good");
+            Finish("Good");
         }
         else
         {
-            Debug.Log("Miss...");
+            Debug.Log("Miss");
+            Finish("Miss");
         }
 
         Slider.SetActive(false);
-        Finished?.Invoke(isSuccess);
     }
 }

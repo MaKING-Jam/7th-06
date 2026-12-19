@@ -23,6 +23,9 @@
 | 미끄러짐 03 352451 | `Assets/Resources/GameAudio` | Pixabay · [Universfield](https://pixabay.com/ko/users/universfield-28281460/) |
 | 고양이 306184 | `Assets/Resources/GameAudio` | Pixabay · [SOUND_GARAGE](https://pixabay.com/ko/users/sound_garage-47313534/) |
 | 사다리 397990 | `Assets/Resources/GameAudio` | Pixabay · [DRAGON-STUDIO](https://pixabay.com/ko/users/dragon-studio-38165424/) |
+| 아침·낮·밤 전환 그림 | `Assets/Resources/RoundCuts` | 팀 프로토타입 2200의 `assets/sc/round_*.webp` 3장 |
+| 아침 새소리·낮 인파 | `Assets/Resources/RoundCuts` | freesound_community · Pixabay [Quiet Town Ambience](https://pixabay.com/sound-effects/nature-quiet-town-ambience-31063/), [Happy Crowd at Interval](https://pixabay.com/sound-effects/city-happy-crowd-at-interval-23485/) |
+| 밤 귀뚜라기 | `Assets/Resources/RoundCuts` | blender_abstract · Pixabay [Crickets](https://pixabay.com/sound-effects/nature-crickets-395138/) |
 | 박수갈채 383901 | `Assets/Resources/GameAudio` | Pixabay · [vvqne](https://pixabay.com/ko/sound-effects/사람들-applause-383901/) |
 
 ## 라이브러리 및 저작권 고지

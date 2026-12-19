@@ -33,6 +33,9 @@ namespace MakingJam.NPC
         public event Action<NpcIncident> IncidentStarted;
         public event Action<NpcIncident> IncidentExpired;
         public event Action<NpcQuest> EvidenceFound;
+        public int ObserverCount { get; private set; }
+        public bool OfficerObserving { get; private set; }
+        public bool CleaningEvidence => Installing && attempt.Cleanup;
         public bool Installing { get; private set; }
         public NpcQuest? ActionQuest { get; private set; }
         public NpcAgent Officer => officer;
@@ -108,7 +111,12 @@ namespace MakingJam.NPC
                     foreach (var resident in residents)
                         if (resident) resident.Brain?.BeginAction();
             }
-            if (!active) pendingQuest = null;
+            if (!active)
+            {
+                pendingQuest = null;
+                ObserverCount = 0;
+                OfficerObserving = false;
+            }
             Installing = active;
             ActionQuest = active ? quest : null;
             actionGain = active ? gainPerSecond : 0;
@@ -161,6 +169,7 @@ namespace MakingJam.NPC
 
         void ClearIncidents()
         {
+            listeners.Clear();
             for (int i = incidents.Count - 1; i >= 0; i--)
             {
                 var item = incidents[i];
@@ -174,18 +183,38 @@ namespace MakingJam.NPC
             DismissGuests();
         }
 
-        void LateUpdate()
+        void LateUpdate() => StepSimulation(Time.deltaTime);
+
+        public void StepSimulation(float dt)
         {
-            if (Time.deltaTime <= 0 || Frozen) return;
-            float dt = Time.deltaTime;
+            if (dt <= 0 || Frozen) return;
             Now += dt;
             TickIncidents();
             TickBanana(dt);
             if (HasOfficer) StepOfficer(dt);
             StepResidents(dt);
+            UpdateObservers();
             CheckVisits();
             SeparateResidents(dt);
             UpdateCount();
+        }
+
+        void UpdateObservers()
+        {
+            bool wasObserved = OfficerObserving;
+            ObserverCount = 0;
+            OfficerObserving = false;
+            if (!Installing || attempt.Reported || Now < graceUntil) return;
+            OfficerObserving = HasOfficer && officer.Brain.SeesPlayer && GainFor(officer) > 0;
+            if (OfficerObserving)
+            {
+                ObserverCount++;
+                if (!wasObserved) AlertRaised?.Invoke("정의로: 어? 거기 뭐 해요?");
+            }
+            if (residents == null) return;
+            foreach (var actor in residents)
+                if (Active(actor) && actor.Brain.SeesPlayer && !actor.Brain.IsWitness &&
+                    !actor.Brain.Incapacitated && GainFor(actor) > 0) ObserverCount++;
         }
 
         float GainFor(NpcAgent actor) =>
@@ -324,13 +353,18 @@ namespace MakingJam.NPC
                 if (!resident || !resident.isActiveAndEnabled || resident.IsOfficer) continue;
                 var before = resident.Brain.State;
                 if (!HasOfficer && before == NpcState.Witness) continue;
-                var result = resident.Step(dt, player, GainFor(resident), station);
+                float remaining = hornUntil - (Now - dt);
+                bool hearing = remaining > 0 && listeners.Contains(resident) &&
+                    !resident.Brain.IsWitness && !resident.Brain.Incapacitated && Now >= graceUntil;
+                var result = resident.Step(dt, player, GainFor(resident), station, holdDecay: hearing);
                 if (before != NpcState.Witness && resident.Brain.State == NpcState.Witness)
                 {
                     // 증거 치우기를 여러 명이 봤으면 먼저 본 한 명만 신고하러 간다.
                     if (attempt.Cleanup && HasReporter(attempt)) resident.Brain.ForgetReport();
                     else resident.Witnessed = attempt;
                 }
+                else if (hearing && resident.Brain.RaiseSuspicion(hornRate * Mathf.Min(dt, remaining)))
+                    resident.Witnessed = hornAttempt;
                 if (result == NpcSignal.Report) Notify(resident, resident.Witnessed);
                 else if (result == NpcSignal.Stopped) OnSlipStopped(resident);
             }

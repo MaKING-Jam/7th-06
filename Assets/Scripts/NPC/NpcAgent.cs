@@ -88,13 +88,13 @@ namespace MakingJam.NPC
         }
 
         // gain: 플레이어 행동의 기본 초당 의심(주민 기준). 정의로는 3배를 받는다.
-        internal NpcSignal Step(float dt, Transform player, float gain, Vector2 officerPosition, bool canSee = true)
+        internal NpcSignal Step(float dt, Transform player, float gain, Vector2 officerPosition, bool canSee = true, bool holdDecay = false)
         {
             Brain.SyncPosition(transform.position);
             bool sees = canSee && player && Brain.InView(player.position, Range, Angle) &&
                 (walls.value == 0 || !Physics2D.Linecast(Brain.Position, player.position, walls));
             if (sees && Brain.Pursuing) Brain.Track(player.position);
-            var result = Brain.Tick(dt, sees, gain * GainScale, officerPosition, Decay, Pause);
+            var result = Brain.Tick(dt, sees, gain * GainScale, officerPosition, holdDecay ? 0 : Decay, Pause);
             Vector2 p = Brain.Position;
             transform.position = new Vector3(p.x, p.y, transform.position.z);
             return result;

@@ -103,7 +103,7 @@ namespace MakingJam.NPC
         // ---- 미니맵: 맵 전체(36×12유닛)를 그대로 줄인다 ----
         static readonly Rect MapArea = new Rect(752, 434, 196, 65);
         const float MapOpacity = .5f;
-        Texture mapTexture;
+        SpriteRenderer townMap;
         bool mapLookedUp;
 
         static Vector2 MapPoint(Vector2 point) => new Vector2(
@@ -176,8 +176,9 @@ namespace MakingJam.NPC
             {
                 mapLookedUp = true;
                 var town = GameObject.Find("Town Map");
-                if (town && town.TryGetComponent<SpriteRenderer>(out var map) && map.sprite) mapTexture = map.sprite.texture;
+                if (town) townMap = town.GetComponent<SpriteRenderer>();
             }
+            var mapTexture = townMap && townMap.sprite ? townMap.sprite.texture : null;
             if (mapTexture)
             {
                 // 맵 그림(36×12유닛)이 미니맵 범위와 같아서 그대로 줄여 연하게 깐다.

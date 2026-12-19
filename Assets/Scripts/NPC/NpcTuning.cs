@@ -1,0 +1,84 @@
+using UnityEngine;
+
+namespace MakingJam.NPC
+{
+    // 기획안 v2.4 4장 수치표. 프로토타입 px는 town_base.png 원본 픽셀과 같은 축척이다.
+    // 맵 2172px = 36유닛이므로 1유닛 = 60.33px로 변환한다.
+    public static class NpcTuning
+    {
+        public const float PixelsPerUnit = 2172f / 36f;
+        public static float Px(float pixels) => pixels / PixelsPerUnit;
+
+        // 시야
+        public static readonly float ResidentRange = Px(190);
+        public const float ResidentAngle = 60;
+        public static readonly float OfficerRange = Px(230);
+        public const float OfficerAngle = 72;
+
+        // 이동 속도 (px/초 → 유닛/초)
+        public static readonly float[] ResidentWalk = { Px(50), Px(57), Px(64), Px(71) };
+        public static readonly float QuestWalk = Px(78);
+        public static readonly float GatherSpeed = Px(85);
+        public static readonly float ReportSpeed = Px(75);
+        public static readonly float OfficerPatrol = Px(75);
+        public static readonly float OfficerDispatch = Px(125);
+        public static readonly float OfficerInvestigate = Px(55);
+        public static readonly float PlayerWalk = Px(190);
+
+        // 의심 (초당)
+        public const float SetupGain = 130;
+        public const float CleanupGain = 80;
+        public const float OfficerGainScale = 3;
+        public const float ResidentDecay = 12;
+        public const float OfficerDecay = 8;
+        public const float RepeatSuspicionStep = .5f;
+        public const float StrikeGrace = 3;
+
+        // 판정 범위
+        public static readonly float TrapTrigger = Px(80);
+        public static readonly float RescueRange = Px(110);
+        public static readonly float CrowdRadius = Px(380);
+        public static readonly float AudienceRadius = Px(150);
+        public static readonly float CleanupRange = Px(60);
+        public static readonly float EvidenceFound = Px(25);
+        public static readonly float WitnessArrival = Px(30);
+        public static readonly float OfficerPreempt = Px(30);
+        public static readonly Vector2 OfficerSpotOffset = new Vector2(Px(40), -Px(40));
+        public static readonly float BananaNearDouble = Px(220);
+        public static readonly float BananaNearHalf = Px(450);
+        public static readonly float MegaphoneRadius = Px(480);
+        public const float MegaphoneResident = 22;
+        public const float MegaphoneOfficer = 15;
+
+        // 시간
+        public const float DispatchDelay = 1.5f;
+        public const float OfficerPatrolPause = .5f;
+        public const float OfficerRescueWait = 2;
+        public const float PlayerRescueWait = 3;
+        public const float DeviceCooldown = 20;
+        public const float IncidentTimeout = 25;
+        public const float EvidenceLifetime = 30;
+        public const float CleanupSeconds = .8f;
+        public const float RetargetRatio = .85f;
+
+        // 바나나 미끄러짐
+        public static readonly float SlipSpeed = Px(300);
+        public const float SlipSeconds = .7f;
+        public static readonly float BumpRadius = Px(50);
+        public static readonly float BumpSpeed = Px(255);
+        public const float BumpSeconds = .45f;
+        public static readonly float BumpWobble = Px(60);
+        public const float StunSeconds = 5;
+        public const int ComboPoints = 40;
+
+        // 걸을 수 있는 영역 (맵 배경의 건물 아래부터 차도 위까지)
+        public static readonly Rect Walkable = Rect.MinMaxRect(-17.4f, -3.85f, 17.4f, 3.55f);
+        public static Vector2 ClampWalkable(Vector2 p) =>
+            new Vector2(Mathf.Clamp(p.x, Walkable.xMin, Walkable.xMax), Mathf.Clamp(p.y, Walkable.yMin, Walkable.yMax));
+
+        public static float RepeatFactor(int previousUses) => Mathf.Max(.4f, 1 - .2f * previousUses);
+
+        public static float BananaMultiplier(float officerDistance) =>
+            officerDistance <= BananaNearDouble ? 2 : officerDistance <= BananaNearHalf ? 1.5f : 1;
+    }
+}

@@ -3,8 +3,12 @@ using UnityEngine;
 
 namespace MakingJam.NPC
 {
-    public enum NpcState { Patrol, Witness, Responding, OnSite, Gathering, Audience, Victim, Chasing, Searching }
-    public enum NpcSignal { None, Report, Spotted, Arrived }
+    public enum NpcState
+    {
+        Patrol, Witness, Responding, OnSite, Gathering, Audience, Victim, Chasing, Searching,
+        Sliding, Stunned, Investigating
+    }
+    public enum NpcSignal { None, Report, Spotted, Arrived, Found, Stopped }
 
     // One instance per actor. Route points are world coordinates in the XY plane.
     public sealed class PatrolBrain
@@ -15,16 +19,30 @@ namespace MakingJam.NPC
         public float Suspicion { get; private set; }
         public bool SeesPlayer { get; private set; }
         public bool Officer { get; }
+        public Vector2 Focus => focus;
+        public Vector2 Velocity { get; private set; }
+
+        // 유닛/초. 기본값은 로직 검사용이며 NpcAgent가 기획 수치로 덮어쓴다.
+        public float WalkSpeed { get; set; } = 1;
+        public float HurrySpeed { get; set; } = 4;
+        public float GatherSpeed { get; set; } = 4;
+        public float ReportSpeed { get; set; } = 4;
+        public float InspectSpeed { get; set; } = 1;
+        public float ArrivalTolerance { get; set; } = .45f;
+        public float FoundTolerance { get; set; } = .4f;
+        public bool FixedPause { get; set; }
 
         Vector2[] route;
         readonly Vector2[] baseRoute;
         Vector2 lastSeen;
         float pursuitLeft, searchLeft;
         public bool Pursuing => State == NpcState.Chasing || State == NpcState.Searching;
+        public bool Busy => State == NpcState.Responding || State == NpcState.OnSite || State == NpcState.Investigating;
+        public bool Incapacitated => State == NpcState.Victim || State == NpcState.Sliding || State == NpcState.Stunned;
 
         public void Chase(Vector2 position, float seconds, float searchSeconds)
         {
-            if (!Officer || State == NpcState.Responding || State == NpcState.OnSite || seconds <= 0) return;
+            if (!Officer || Busy || seconds <= 0) return;
             lastSeen = position;
             pursuitLeft = seconds;
             searchLeft = Math.Max(0, searchSeconds);
@@ -40,12 +58,24 @@ namespace MakingJam.NPC
             State = NpcState.Chasing;
         }
 
-        public void Investigate(float seconds)
+        // 제자리에서 둘러본다. 추격이 시야를 잃었을 때 쓴다.
+        public void Search(float seconds)
         {
             if (!Officer) return;
             State = NpcState.Searching;
             searchLeft = pursuitLeft = seconds;
         }
+
+        // 증거 조사: delay초 서 있다가 증거로 걸어가 FoundTolerance 안에 닿으면 Found.
+        public void Inspect(Vector2 evidence, float delay)
+        {
+            if (!Officer) return;
+            inspectTarget = evidence;
+            inspectDelay = Math.Max(0, delay);
+            State = NpcState.Investigating;
+        }
+
+        public Vector2 InspectTarget => inspectTarget;
 
         public void PrioritizeVisit(int slot)
         {
@@ -63,6 +93,10 @@ namespace MakingJam.NPC
             next = 0;
             wait = 0;
         }
+
+        // 고정 장치 순서대로만 걷는 단골 주민. 순서가 바뀌면 사고 지점을 놓친다.
+        public bool Ordered { get; set; }
+
         readonly System.Random random;
         int next, direction;
         float wait;
@@ -70,13 +104,18 @@ namespace MakingJam.NPC
         bool alerted, interruptedReport;
         Vector2 seat, focus;
         float gatherRemaining;
+        Vector2 inspectTarget;
+        float inspectDelay;
+        Vector2 slideVelocity;
+        float slideLeft, stunLeft, wobble;
+        bool slideIsVictim;
         internal Func<Vector2, Vector2, Vector2> Navigate;
         public bool IsWatching => State == NpcState.Audience;
         public bool IsWitness => State == NpcState.Witness || interruptedReport;
 
         public void Gather(Vector2 slot, Vector2 center)
         {
-            if (Officer || State == NpcState.Victim) return;
+            if (Officer || Incapacitated) return;
             interruptedReport = IsWitness;
             gatherRemaining = 8;
             seat = slot;
@@ -84,15 +123,35 @@ namespace MakingJam.NPC
             State = NpcState.Gathering;
         }
 
+        // 고정 장치 피해자. 제자리에서 넘어진다.
         public void Fall()
         {
             State = NpcState.Victim;
             SeesPlayer = false;
+            interruptedReport = false;
         }
+
+        // 바나나 피해자(victim) 또는 부딪힌 주민. 감속 없이 일정 속도로 미끄러진 뒤 바로 멈춘다.
+        public void Slide(Vector2 velocity, float seconds, bool victim, float wobbleAmplitude = 0)
+        {
+            if (Officer) return;
+            slideVelocity = velocity;
+            slideLeft = Math.Max(0.01f, seconds);
+            slideIsVictim = victim;
+            wobble = wobbleAmplitude;
+            stunLeft = victim ? 0 : NpcTuning.StunSeconds;
+            interruptedReport = false;
+            SeesPlayer = false;
+            State = NpcState.Sliding;
+            if (velocity.sqrMagnitude > 0.000001f) Facing = velocity.normalized;
+        }
+
+        public bool SlidingVictim => State == NpcState.Sliding && slideIsVictim;
 
         public void Release(bool impressive)
         {
-            if (State == NpcState.Patrol || State == NpcState.Witness) return;
+            if (State == NpcState.Patrol || State == NpcState.Witness ||
+                State == NpcState.Sliding || State == NpcState.Stunned) return;
             bool forget = impressive && IsWatching;
             if (interruptedReport && !forget) State = NpcState.Witness;
             else
@@ -103,11 +162,17 @@ namespace MakingJam.NPC
             interruptedReport = false;
         }
 
+        // 확성기처럼 한 번에 오르는 의심. 주민은 목격자가 되고 정의로는 들킴 신호를 돌려준다.
         public bool RaiseSuspicion(float amount)
         {
-            if (Officer || IsWitness || State == NpcState.Victim) return false;
+            if (IsWitness || Incapacitated) return false;
             Suspicion = Math.Min(100, Suspicion + Math.Max(0, amount));
             if (Suspicion < 99.9999f) return false;
+            if (Officer)
+            {
+                Suspicion = 0;
+                return true;
+            }
             State = NpcState.Witness;
             Suspicion = 100;
             return true;
@@ -121,10 +186,14 @@ namespace MakingJam.NPC
 
         public void SyncPosition(Vector2 point) => Position = point;
 
-        public void BeginAction()
+        public void BeginAction() => alerted = false;
+
+        public void ForgetReport()
         {
-            alerted = false;
-            if (Officer) Suspicion = 0;
+            if (!IsWitness) return;
+            interruptedReport = false;
+            Suspicion = 0;
+            if (State == NpcState.Witness) ResumePatrol();
         }
 
         public void ResetObservation()
@@ -132,6 +201,7 @@ namespace MakingJam.NPC
             ResumePatrol();
             Suspicion = 0;
             SeesPlayer = alerted = interruptedReport = false;
+            slideLeft = stunLeft = 0;
         }
 
         public PatrolBrain(bool officer, Vector2 start, Vector2[] points, int seed)
@@ -162,29 +232,61 @@ namespace MakingJam.NPC
             wait = 0;
         }
 
+        public Vector2 DispatchTarget => incident;
+
         public void ResumePatrol()
         {
             State = NpcState.Patrol;
             wait = 0;
         }
 
-        public NpcSignal Tick(float dt, bool visible, bool installing, Vector2 officerPosition,
-            float walkSpeed, float hurrySpeed, float gain, float decay, float pause)
+        // gain: 이번 프레임 플레이어 행동의 초당 의심 증가량. 0이면 행동 중이 아니다.
+        public NpcSignal Tick(float dt, bool visible, float gain, Vector2 officerPosition, float decay, float pause)
         {
             if (dt <= 0) return NpcSignal.None;
-            SeesPlayer = visible && State != NpcState.Victim;
+            Vector2 before = Position;
+            var result = Advance(dt, visible, gain, officerPosition, decay, pause);
+            Velocity = (Position - before) / dt;
+            return result;
+        }
+
+        NpcSignal Advance(float dt, bool visible, float gain, Vector2 officerPosition, float decay, float pause)
+        {
+            SeesPlayer = visible && !Incapacitated;
+            if (State == NpcState.Sliding)
+            {
+                slideLeft -= dt;
+                Vector2 step = slideVelocity * dt;
+                if (wobble > 0) step.y += (float)Math.Sin(slideLeft * 40) * wobble * dt;
+                Position = NpcTuning.ClampWalkable(Position + step);
+                if (slideLeft > 0) return NpcSignal.None;
+                if (slideIsVictim)
+                {
+                    State = NpcState.Victim;
+                    return NpcSignal.Stopped;
+                }
+                State = NpcState.Stunned;
+                return NpcSignal.None;
+            }
+            if (State == NpcState.Stunned)
+            {
+                stunLeft -= dt;
+                if (stunLeft <= 0) ResumePatrol();
+                return NpcSignal.None;
+            }
             if (State == NpcState.Victim) return NpcSignal.None;
-            if (!installing) alerted = false;
+            bool acting = gain > 0;
+            if (!acting) alerted = false;
 
             if (State == NpcState.Witness)
             {
-                if (!Move(officerPosition, hurrySpeed * dt, 0.45f)) return NpcSignal.None;
+                if (!Move(officerPosition, ReportSpeed * dt, ArrivalTolerance)) return NpcSignal.None;
                 ResumePatrol();
                 Suspicion = 0;
                 return NpcSignal.Report;
             }
 
-            if (!interruptedReport && visible && installing && !alerted)
+            if (!interruptedReport && visible && acting && !alerted)
             {
                 Suspicion = Math.Min(100, Suspicion + gain * dt);
                 if (Suspicion >= 99.9999f)
@@ -200,11 +302,7 @@ namespace MakingJam.NPC
                     return NpcSignal.None;
                 }
             }
-            else
-            {
-                // Officer needs continuous exposure. Residents remember partial suspicion.
-                if (!interruptedReport) Suspicion = Officer ? 0 : Math.Max(0, Suspicion - decay * dt);
-            }
+            else if (!interruptedReport) Suspicion = Math.Max(0, Suspicion - decay * dt);
 
             if (Pursuing)
             {
@@ -212,7 +310,7 @@ namespace MakingJam.NPC
                 if (pursuitLeft <= 0) ResumePatrol();
                 else if (State == NpcState.Chasing)
                 {
-                    if (Move(lastSeen, hurrySpeed * dt, 0.32f) && !visible)
+                    if (Move(lastSeen, HurrySpeed * dt, 0.32f) && !visible)
                         State = NpcState.Searching;
                 }
                 else
@@ -228,7 +326,7 @@ namespace MakingJam.NPC
             {
                 gatherRemaining -= dt;
                 if (gatherRemaining <= 0) Release(false);
-                else if (Move(seat, hurrySpeed * dt, 0.04f))
+                else if (Move(seat, GatherSpeed * dt, 0.04f))
                 {
                     State = NpcState.Audience;
                     LookAt(focus);
@@ -236,21 +334,35 @@ namespace MakingJam.NPC
             }
             else if (State == NpcState.Responding)
             {
-                if (Move(incident, hurrySpeed * dt, 0.05f))
+                if (Move(incident, HurrySpeed * dt, 0.05f))
                 {
                     State = NpcState.OnSite;
                     return NpcSignal.Arrived;
                 }
             }
+            else if (State == NpcState.Investigating)
+            {
+                if (inspectDelay > 0)
+                {
+                    inspectDelay -= dt;
+                    LookAt(inspectTarget);
+                }
+                else if (Move(inspectTarget, InspectSpeed * dt, FoundTolerance))
+                {
+                    ResumePatrol();
+                    return NpcSignal.Found;
+                }
+            }
             else if (State == NpcState.Patrol && route.Length > 0)
             {
                 wait -= dt;
-                if (wait <= 0 && Move(route[next], walkSpeed * dt, 0.001f))
+                if (wait <= 0 && Move(route[next], WalkSpeed * dt, 0.001f))
                 {
                     // Randomize only at the loop boundary so no quest point is skipped.
-                    if (next == 0) direction = random.Next(2) == 0 ? -1 : 1;
+                    if (next == 0 && !Ordered) direction = random.Next(2) == 0 ? -1 : 1;
+                    if (Ordered) direction = 1;
                     next = (next + direction + route.Length) % route.Length;
-                    wait = pause * (float)random.NextDouble();
+                    wait = FixedPause ? pause : pause * (float)random.NextDouble();
                 }
             }
             return NpcSignal.None;

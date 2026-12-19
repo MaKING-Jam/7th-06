@@ -11,7 +11,11 @@
 
 ## 외부 리소스
 
-NPC 테스트 씬의 시야 표시는 코드로 생성합니다. 한글 안내는 실행 환경에 설치된 글꼴을 사용하며 이 변경에 별도 폰트 파일은 포함하지 않습니다.
+| 리소스 | 위치 | 출처와 라이선스 |
+| --- | --- | --- |
+| 캐릭터·맵·장치 그림 | `Assets/Art/Characters`, `Map`, `Props` | 팀 그래픽 자료 hero_graphic(김다임). 프로젝트 캐릭터 시안을 바탕으로 AI로 생성한 원화를 팀에서 선별 |
+| 나눔스퀘어 네오 Bold | `Assets/Art/Fonts/NanumSquareNeo-Bold.otf` | NAVER Corp. · SIL Open Font License 1.1 (`Assets/Art/Fonts/OFL.txt`). WebGL에서 한글 표시용으로 포함 |
+| 바나나 껍질, 시야 부채꼴, 관객 원 | 코드 생성 | 팀 제작 |
 
 ## 라이브러리 및 저작권 고지
 

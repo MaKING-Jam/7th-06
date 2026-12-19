@@ -1,95 +1,91 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MakingJam.NPC
 {
+    // 사고 한 건. 장치마다 동시에 하나씩, 최대 네 건이 함께 진행될 수 있다.
+    public sealed class NpcIncident
+    {
+        public NpcQuest Quest { get; internal set; }
+        public Vector2 Position { get; internal set; }
+        public NpcAgent Victim { get; internal set; }
+        public float StartedAt { get; internal set; }
+        public int Audience { get; internal set; }
+        public bool Resolved { get; internal set; }
+        public bool Call { get; internal set; }
+        public Vector2 OfficerSpot => NpcTuning.ClampWalkable(Position + NpcTuning.OfficerSpotOffset);
+        internal readonly List<Vector2> Seats = new List<Vector2>();
+        internal float LingerUntil, CallUntil;
+        internal bool Impressive;
+    }
+
     // Attach one director to the scene. The game owns strike count and quest resolution.
     public sealed partial class NpcDirector : MonoBehaviour
     {
         public enum PatrolLayout { Auto, PlayerMap, Custom }
-        [Tooltip("Auto uses the three-zone map with CameraFollow. Custom keeps authored waypoints.")]
+        [Tooltip("Auto uses the town map with CameraFollow. Custom keeps authored waypoints.")]
         [SerializeField] PatrolLayout patrolLayout = PatrolLayout.Auto;
         internal bool UsesPlayerMap => patrolLayout == PatrolLayout.PlayerMap ||
             (patrolLayout == PatrolLayout.Auto && Camera.main &&
              Camera.main.TryGetComponent<MakingJam.Player.CameraFollow>(out _));
 
-        // PlayerTest has three 12-unit zones. Keep paths inside the boundary colliders.
-        public static Vector2[] MapPatrol(int index, bool police = false)
-        {
-            if (police) return new[] { new Vector2(0, 3), new Vector2(16, 2),
-                new Vector2(0, -3), new Vector2(-16, -2) };
-
-            // Match the stop order (cat, ladder, balloon). Others cross zone boundaries.
-            switch (index % 9)
-            {
-                case 0: return Loop(-16, -8, 2.8f);
-                case 1: return Loop(16, 8, -2.8f);
-                case 2: return Loop(4, -4, 2.4f);
-                case 3: return Loop(-9, 2, -1.8f);
-                case 4: return Loop(9, -2, 1.6f);
-                case 5: return Loop(-1, 15, -2.6f, -15);
-                case 6: return Loop(-13, -4, -1.3f);
-                case 7: return Loop(13, 4, 1.3f);
-                default: return Loop(2, -8, -2.2f, 8);
-            }
-        }
-
-        static Vector2[] Loop(float start, float turn, float y, float? end = null)
-        {
-            return new[] { new Vector2(start, y), new Vector2(turn, y * .5f),
-                new Vector2(turn, -y), new Vector2(end ?? start, -y * .7f) };
-        }
-
-        void ConfigurePatrols()
-        {
-            if (UsesPlayerMap)
-            {
-                if (officer) officer.SetRoute(MapPatrol(0, true));
-                ConfigureResidents(regulars ?? residents, 0);
-                ConfigureResidents(afternoonExtras, 6);
-            }
-            ApplyVisits();
-        }
-
-        static void ConfigureResidents(NpcAgent[] actors, int offset)
-        {
-            if (actors == null) return;
-            for (int i = 0; i < actors.Length; i++)
-                if (actors[i] && !actors[i].IsOfficer)
-                    actors[i].SetRoute(MapPatrol(offset + i));
-        }
-
         [SerializeField] Transform player;
         [SerializeField] NpcAgent officer;
         [SerializeField] NpcAgent[] residents;
-        [SerializeField, Min(0)] float dispatchDelay = 6f;
 
-        public event Action<NpcAgent> Detected;
+        public event Action<NpcAgent, NpcQuest?> Detected;
         public event Action<bool> InstallationChanged;
-        public event Action<Vector2> OfficerArrived;
-        public bool IncidentActive { get; private set; }
+        public event Action<NpcIncident> OfficerArrived;
+        public event Action<NpcIncident> IncidentStarted;
+        public event Action<NpcIncident> IncidentExpired;
+        public event Action<NpcQuest> EvidenceFound;
         public bool Installing { get; private set; }
+        public NpcQuest? ActionQuest { get; private set; }
         public NpcAgent Officer => officer;
-        public System.Collections.Generic.IReadOnlyList<NpcAgent> Residents => residents ?? Array.Empty<NpcAgent>();
+        public IReadOnlyList<NpcAgent> Residents => residents ?? Array.Empty<NpcAgent>();
         public Transform Player { get => player; set => player = value; }
 
+        // 미니게임 동안 주민과 정의로는 전부 멈춘다. 사고 시간도 흐르지 않는다.
+        public bool Frozen { get; set; }
+        public float Now { get; private set; }
+        public float GraceRemaining => Mathf.Max(0, graceUntil - Now);
+
         bool HasOfficer => officer && officer.IsOfficer && officer.isActiveAndEnabled;
-        float pending;
-        float multiplier = 1;
-        Vector2 destination;
+        float actionGain;
+        float graceUntil;
+        NpcIncident officerTarget;
         // Witnesses can reach the officer after a new installation has begun.
-        internal sealed class Attempt { public bool Reported; }
+        internal sealed class Attempt { public bool Reported; public NpcQuest? Quest; }
         Attempt attempt = new Attempt();
+
+        readonly List<NpcIncident> incidents = new List<NpcIncident>();
+        public IReadOnlyList<NpcIncident> Incidents => incidents;
+        public bool IncidentActive
+        {
+            get
+            {
+                foreach (var item in incidents) if (!item.Resolved && !item.Call) return true;
+                return false;
+            }
+        }
+
+        public NpcIncident IncidentFor(NpcQuest quest)
+        {
+            foreach (var item in incidents)
+                if (!item.Resolved && !item.Call && item.Quest == quest) return item;
+            return null;
+        }
 
         public void Bind(Transform target, NpcAgent police, params NpcAgent[] citizens)
         {
-            EndIncident();
+            ClearIncidents();
             SetInstalling(false);
             player = target;
             officer = police;
             regulars = residents = citizens;
             ResetQuestHistory();
-            TrapArmed = false;
+            ClearBanana();
             if (officer && officer.IsOfficer) officer.Brain?.ResetObservation();
             if (residents == null) return;
             if (started) ConfigurePatrols();
@@ -101,13 +97,19 @@ namespace MakingJam.NPC
             }
         }
 
-        public void SetInstalling(bool active, float suspicionMultiplier = 1)
+        // gainPerSecond: 주민 시야 기준 초당 의심. 정의로는 NpcAgent에서 3배가 된다.
+        public void SetInstalling(bool active, float residentMultiplier = 1) =>
+            SetAction(active, ActionQuest, NpcTuning.SetupGain, residentMultiplier);
+
+        internal float residentMultiplier = 1;
+
+        public void SetAction(bool active, NpcQuest? quest, float gainPerSecond, float repeatMultiplier = 1)
         {
             if (active && !isActiveAndEnabled) return;
             bool changed = Installing != active;
             if (active && changed)
             {
-                attempt = new Attempt();
+                attempt = new Attempt { Quest = quest };
                 if (HasOfficer) officer.Brain?.BeginAction();
                 if (residents != null)
                     foreach (var resident in residents)
@@ -115,71 +117,209 @@ namespace MakingJam.NPC
             }
             if (!active) pendingQuest = null;
             Installing = active;
-            multiplier = Mathf.Max(0, suspicionMultiplier);
+            ActionQuest = active ? quest : null;
+            actionGain = active ? gainPerSecond : 0;
+            residentMultiplier = Mathf.Max(0, repeatMultiplier);
             if (changed) InstallationChanged?.Invoke(active);
         }
 
-        // Only one rescue can be active. Return false rather than overwrite its location.
-        public bool BeginIncident(Vector2 position) => BeginIncident(position, null);
+        public float SetupSuspicionMultiplier => residentMultiplier;
 
-        public bool BeginIncident(Vector2 position, NpcAgent victim)
+        // 사고 시작. 같은 장치의 사고가 진행 중이면 거절한다.
+        public NpcIncident BeginIncident(NpcQuest quest, Vector2 position, NpcAgent victim)
         {
-            if (!isActiveAndEnabled || IncidentActive || !HasOfficer) return false;
-            if (victim && (!Active(victim) || victim.Brain.IsWitness ||
-                residents == null || Array.IndexOf(residents, victim) < 0)) return false;
-            if (callTimer > 0) ReleaseCrowd(false);
-            DismissGuests();
-            Victim = victim;
-            if (victim) victim.Brain.Fall();
-            destination = position;
-            pending = dispatchDelay;
-            IncidentActive = true;
-            InviteGuests();
-            gatherAt = Time.time + .5f;
-            Gather(position, crowdRadius, position, 0);
-            return true;
+            if (!isActiveAndEnabled || IncidentFor(quest) != null) return null;
+            if (victim && (!Active(victim) || residents == null || Array.IndexOf(residents, victim) < 0)) return null;
+            var incident = new NpcIncident
+            {
+                Quest = quest,
+                Position = NpcTuning.ClampWalkable(position),
+                Victim = victim,
+                StartedAt = Now
+            };
+            if (victim && victim.Brain.State != NpcState.Victim) victim.Brain.Fall();
+            incidents.Add(incident);
+            InviteGuests(incident);
+            Gather(incident.Position, NpcTuning.CrowdRadius, 0);
+            IncidentStarted?.Invoke(incident);
+            return incident;
         }
 
-        public void EndIncident() => EndIncident(false);
-
-        public void EndIncident(bool impressive) => ResolveIncident(impressive, impressive);
-
-        public void ResolveIncident(bool rescued, bool impressive = false)
+        // 구출이 끝나면 관객은 2초 동안 박수를 치고 흩어진다.
+        public void ResolveIncident(NpcIncident incident, bool rescued, bool impressive = false)
         {
-            if (IncidentActive && rescued && residents != null)
+            if (incident == null || incident.Resolved) return;
+            incident.Resolved = true;
+            incident.Impressive = rescued && impressive;
+            incident.LingerUntil = Now + (rescued ? 2 : 0);
+            if (rescued && residents != null)
                 foreach (var actor in residents)
-                    if (Active(actor) && actor.Brain.IsWatching) actor.Applaud();
-            IncidentActive = false;
-            if (permanentCount != 0) guestsLeaveAt = Time.time + 1.5f;
-            ReleaseCrowd(rescued && impressive);
-            if (officer && officer.Brain != null) officer.Brain.ResumePatrol();
+                    if (Watching(actor, incident)) actor.Applaud(2);
+            if (incident.Victim && incident.Victim.Brain != null &&
+                incident.Victim.Brain.State == NpcState.Victim) incident.Victim.Brain.ResumePatrol();
+            if (officerTarget == incident)
+            {
+                officerTarget = null;
+                if (HasOfficer && officer.Brain.State == NpcState.Responding) officer.Brain.ResumePatrol();
+            }
+            if (incident.LingerUntil <= Now) ReleaseIncident(incident);
             UpdateCount();
+        }
+
+        void ClearIncidents()
+        {
+            for (int i = incidents.Count - 1; i >= 0; i--)
+            {
+                var item = incidents[i];
+                if (!item.Resolved) ResolveIncident(item, false);
+                ReleaseIncident(item);
+            }
+            incidents.Clear();
+            inspections.Clear();
+            officerTarget = null;
+            inspecting = null;
+            DismissGuests();
         }
 
         void LateUpdate()
         {
-            if (Time.deltaTime <= 0) return;
+            if (Time.deltaTime <= 0 || Frozen) return;
             float dt = Time.deltaTime;
-            TickItems(dt);
+            Now += dt;
+            TickIncidents();
+            TickBanana(dt);
             if (HasOfficer) StepOfficer(dt);
-            else if (IncidentActive) EndIncident();
             StepResidents(dt);
             CheckVisits();
             SeparateResidents(dt);
             UpdateCount();
         }
 
+        float GainFor(NpcAgent actor) =>
+            Now < graceUntil ? 0 : actor.IsOfficer ? actionGain : actionGain * residentMultiplier;
+
+        void TickIncidents()
+        {
+            for (int i = incidents.Count - 1; i >= 0; i--)
+            {
+                var item = incidents[i];
+                if (item.Call)
+                {
+                    if (Now >= item.CallUntil) { ReleaseIncident(item); incidents.RemoveAt(i); }
+                    continue;
+                }
+                if (item.Resolved)
+                {
+                    if (Now >= item.LingerUntil) { ReleaseIncident(item); incidents.RemoveAt(i); }
+                    continue;
+                }
+                if (Now - item.StartedAt >= NpcTuning.IncidentTimeout)
+                {
+                    ResolveIncident(item, false);
+                    IncidentExpired?.Invoke(item);
+                    continue;
+                }
+                if (Now >= item.CallUntil)
+                {
+                    item.CallUntil = Now + .5f;
+                    Gather(item.Position, NpcTuning.CrowdRadius, 0);
+                }
+            }
+            if (guestsLeaveAt > 0 && Now >= guestsLeaveAt) DismissGuests();
+        }
+
+        // ---- 정의로 ----
+        readonly List<(NpcQuest quest, Vector2 point, float delay)> inspections =
+            new List<(NpcQuest, Vector2, float)>();
+        NpcQuest? inspecting;
+        public NpcQuest? Inspecting => inspecting;
+        public NpcIncident OfficerTarget => officerTarget;
+
+        // 구출이 끝난 사고의 증거를 조사하러 간다. 플레이어가 먼저 치우면 CancelInspection.
+        public void RequestInspection(NpcQuest quest, Vector2 evidence, float delay)
+        {
+            CancelInspection(quest);
+            inspections.Add((quest, evidence, delay));
+            if (!HasOfficer) return;
+            var state = officer.Brain.State;
+            if (state != NpcState.Investigating && state != NpcState.Responding) StartNextInspection();
+        }
+
+        public void CancelInspection(NpcQuest quest)
+        {
+            inspections.RemoveAll(item => item.quest == quest);
+            if (inspecting != quest) return;
+            inspecting = null;
+            if (HasOfficer && officer.Brain.State == NpcState.Investigating) officer.Brain.ResumePatrol();
+        }
+
+        bool StartNextInspection()
+        {
+            if (inspections.Count == 0) return false;
+            var job = inspections[0];
+            inspections.RemoveAt(0);
+            inspecting = job.quest;
+            officer.Brain.Inspect(job.point, job.delay);
+            return true;
+        }
+
+        NpcIncident NearestIncident(Vector2 from, out float distance)
+        {
+            NpcIncident best = null;
+            distance = float.PositiveInfinity;
+            foreach (var item in incidents)
+            {
+                if (item.Resolved || item.Call || Now - item.StartedAt < NpcTuning.DispatchDelay) continue;
+                float d = Vector2.Distance(from, item.OfficerSpot);
+                if (d >= distance) continue;
+                distance = d;
+                best = item;
+            }
+            return best;
+        }
+
         void StepOfficer(float dt)
         {
-            if (IncidentActive && (officer.Brain.State == NpcState.Patrol || officer.Brain.Pursuing))
+            var brain = officer.Brain;
+            Vector2 at = officer.transform.position;
+            if (brain.State == NpcState.Responding)
             {
-                pending -= dt;
-                if (pending <= 0) officer.Brain.Dispatch(destination);
+                // 가는 도중 다른 사고가 15% 이상 더 가까워지면 그쪽으로 바꾼다.
+                var nearest = NearestIncident(at, out float d);
+                if (officerTarget == null || officerTarget.Resolved) officerTarget = nearest;
+                else if (nearest != null && nearest != officerTarget &&
+                         d < NpcTuning.RetargetRatio * Vector2.Distance(at, officerTarget.OfficerSpot))
+                    officerTarget = nearest;
+                if (officerTarget == null) brain.ResumePatrol();
+                else if (brain.DispatchTarget != officerTarget.OfficerSpot) brain.Dispatch(officerTarget.OfficerSpot);
+            }
+            else if (brain.State != NpcState.Investigating)
+            {
+                if (inspecting.HasValue && brain.State != NpcState.OnSite) inspecting = null;
+                var nearest = NearestIncident(at, out _);
+                if (nearest != null)
+                {
+                    officerTarget = nearest;
+                    brain.Dispatch(nearest.OfficerSpot);
+                }
+                else StartNextInspection();
             }
 
-            var signal = officer.Step(dt, player, Installing, officer.transform.position, multiplier);
-            if (signal == NpcSignal.Arrived) OfficerArrived?.Invoke(destination);
-            if (signal == NpcSignal.Spotted) Notify(officer, attempt);
+            var signal = officer.Step(dt, player, GainFor(officer), at);
+            if (signal == NpcSignal.Arrived)
+            {
+                var target = officerTarget;
+                officerTarget = null;
+                if (target != null && !target.Resolved) OfficerArrived?.Invoke(target);
+                if (officer.Brain.State == NpcState.OnSite && !StartNextInspection()) officer.Brain.ResumePatrol();
+            }
+            else if (signal == NpcSignal.Found && inspecting.HasValue)
+            {
+                var quest = inspecting.Value;
+                inspecting = null;
+                EvidenceFound?.Invoke(quest);
+            }
+            else if (signal == NpcSignal.Spotted) Notify(officer, attempt);
         }
 
         void StepResidents(float dt)
@@ -191,22 +331,41 @@ namespace MakingJam.NPC
                 if (!resident || !resident.isActiveAndEnabled || resident.IsOfficer) continue;
                 var before = resident.Brain.State;
                 if (!HasOfficer && before == NpcState.Witness) continue;
-                var result = resident.Step(dt, player, Installing, station, multiplier);
+                var result = resident.Step(dt, player, GainFor(resident), station);
                 if (before != NpcState.Witness && resident.Brain.State == NpcState.Witness)
                     resident.Witnessed = attempt;
-                if (result == NpcSignal.Report)
-                    Notify(resident, resident.Witnessed);
+                if (result == NpcSignal.Report) Notify(resident, resident.Witnessed);
+                else if (result == NpcSignal.Stopped) OnSlipStopped(resident);
             }
         }
 
+        [Header("Officer")]
+        [SerializeField] bool chaseEnabled = true;
+        [SerializeField, Min(0)] float chaseSeconds = 5;
+        [SerializeField, Min(0)] float searchSeconds = 1.5f;
+        public event Action<string> AlertRaised;
+
+        // 한 사건에는 들킴이 한 번만 찍힌다. 들킨 직후 3초는 의심이 쌓이지 않고 달려가던 목격자는 잊는다.
         void Notify(NpcAgent source, Attempt incident)
         {
             if (incident == null || incident.Reported) return;
             incident.Reported = true;
-            if (HasOfficer && player && chaseEnabled)
+            graceUntil = Now + NpcTuning.StrikeGrace;
+            if (residents != null)
+                foreach (var actor in residents)
+                    if (Active(actor) && actor != source && actor.Witnessed == incident) actor.Brain.ForgetReport();
+            if (HasOfficer && player && chaseEnabled && !officer.Brain.Busy)
                 officer.Brain.Chase(player.position, chaseSeconds, searchSeconds);
-            Detected?.Invoke(source);
-            AlertRaised?.Invoke(source.IsOfficer ? "정의로에게 들켰습니다!" : "목격자가 신고했습니다!");
+            Detected?.Invoke(source, incident.Quest);
+            AlertRaised?.Invoke(source.IsOfficer ? "정의로에게 들켰습니다!" : "목격자가 정의로에게 신고했습니다!");
+        }
+
+        // 증거 발견처럼 목격과 무관한 들킴.
+        public void RegisterStrike(NpcAgent source, NpcQuest? quest, string message)
+        {
+            graceUntil = Now + NpcTuning.StrikeGrace;
+            Detected?.Invoke(source, quest);
+            AlertRaised?.Invoke(message);
         }
     }
 }

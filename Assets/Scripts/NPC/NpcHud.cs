@@ -457,9 +457,8 @@ namespace MakingJam.NPC
                 DrawAction(cam);
                 DrawMap();
                 DrawPlayHud();
-                if (director.GraceRemaining > 0) Label(18, 87, 240, "들킨 직후 · 잠깐 의심이 쌓이지 않음", Mint);
                 if (Time.time < MessageUntil) Label(240, 110, 480, Message, Gold);
-                if (director.ObserverCount > 0 && !director.Frozen && director.GraceRemaining <= 0)
+                if (director.ObserverCount > 0 && !director.Frozen)
                 {
                     var red = new Color(1f, .14f, .12f, director.OfficerObserving ? .85f : .55f);
                     Fill(new Rect(0, 0, Width, 4), red);

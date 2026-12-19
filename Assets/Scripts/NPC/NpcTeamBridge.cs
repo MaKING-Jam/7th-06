@@ -175,7 +175,21 @@ namespace MakingJam.NPC
             StrikeChanged?.Invoke(Strikes);
             // 들킴이 찍힌 사건의 증거는 바로 사라진다.
             if (quest.HasValue && slots[(int)quest.Value].Phase == Phase.Evidence) ClearEvidence(quest.Value);
+            CancelActions();
             if (Strikes >= 3) game.EndGame();
+        }
+
+        // 들킨 순간 하던 설치·치우기를 처음부터 다시 하게 한다. 주민 의심과 이미 설치된 장치는 그대로 둔다.
+        // 누르고 있던 키를 뗐다가 다시 눌러야 새로 시작된다.
+        void CancelActions()
+        {
+            foreach (var trap in traps)
+                if (trap) trap.GetComponent<TrapInstall>().Cancel();
+            placingBanana = resumeBanana = false;
+            if (cleaning.HasValue) StopCleanup();
+            cleanupProgress = 0;
+            waitForSpaceRelease = true;
+            director.CancelSetup();
         }
 
         void Call(Vector2 origin, float radius, float suspicion)
@@ -354,6 +368,7 @@ namespace MakingJam.NPC
             var slot = slots[(int)quest];
             slot.Phase = Phase.Evidence;
             slot.Incident = null;
+            slot.Site = director.EvidenceSpot(slot.Site);
             slot.Inspected = inspect;
             slot.EvidenceExpires = director.Now + NpcTuning.EvidenceLifetime;
             if (quest == NpcQuest.Banana) director.DisarmTrap();

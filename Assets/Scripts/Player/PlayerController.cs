@@ -10,9 +10,9 @@ namespace MakingJam.Player
         [SerializeField, Min(0)] float interactionRadius = 1.5f;
         Rigidbody2D body;
         Vector2 direction;
-        bool installing, inMinigame;
+        bool installing, inMinigame, gameLocked;
 
-        public bool CanAct => isActiveAndEnabled && !installing && !inMinigame;
+        public bool CanAct => isActiveAndEnabled && !gameLocked && !installing && !inMinigame;
         public event Action<Vector2> BananaRequested;
         public event Action<PlayerInteractionTarget> InteractionRequested;
 
@@ -64,6 +64,12 @@ namespace MakingJam.Player
                 best = distance;
             }
             return nearest;
+        }
+
+        public void SetGameLocked(bool active)
+        {
+            gameLocked = active;
+            if (active) StopMoving();
         }
 
         // 설치와 미니게임이 겹쳐도 두 제한이 모두 풀려야 이동한다.

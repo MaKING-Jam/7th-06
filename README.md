@@ -87,7 +87,7 @@
 | 윤민주 | 퀘스트 · 구출 미니게임 · 점수 |
 | 최지수 | 주민과 정의로의 행동 · 시야와 의심 · 관객 집결 |
 
-[제작진 및 리소스 출처](CREDITS.md) · [AI 사용 내역](AI%20Disclosure.md)
+[제작진 및 리소스 출처](CREDITS.md) · [AI 사용 내역](AI_DISCLOSURE.md)
 
 ## Unity에서 실행하기
 

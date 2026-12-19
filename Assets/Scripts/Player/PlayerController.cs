@@ -12,8 +12,11 @@ namespace MakingJam.Player
         Vector2 direction;
         bool installing, inMinigame, gameLocked;
 
-        public KeyCode BananaKey { get; set; } = KeyCode.LeftShift;
-        public bool CanAct => isActiveAndEnabled && !gameLocked && !installing && !inMinigame;
+        public KeyCode BananaKey { get; set; } = KeyCode.E;
+        public bool CanMove => isActiveAndEnabled && !gameLocked && !inMinigame;
+        public bool CanAct => CanMove && !installing;
+        public bool HasMoveInput => Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.D) ||
+                                    Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.W);
         public event Action<Vector2> BananaRequested;
         public event Action<PlayerInteractionTarget> InteractionRequested;
 
@@ -21,11 +24,12 @@ namespace MakingJam.Player
 
         void Update()
         {
-            if (!CanAct) return;
+            if (!CanMove) return;
             direction = ReadDirection(Input.GetKey(KeyCode.A), Input.GetKey(KeyCode.D),
                 Input.GetKey(KeyCode.S), Input.GetKey(KeyCode.W));
 
-            if (Input.GetKeyDown(BananaKey) || (BananaKey == KeyCode.LeftShift && Input.GetKeyDown(KeyCode.RightShift)))
+            if (!CanAct) return;
+            if (Input.GetKeyDown(BananaKey))
                 RequestBanana();
             else if (Input.GetKeyDown(KeyCode.Space))
                 RequestInteraction();
@@ -37,7 +41,7 @@ namespace MakingJam.Player
                 (up ? 1 : 0) - (down ? 1 : 0)).normalized;
         }
 
-        void FixedUpdate() => body.velocity = CanAct ? direction * moveSpeed : Vector2.zero;
+        void FixedUpdate() => body.velocity = CanMove ? direction * moveSpeed : Vector2.zero;
 
         public void RequestBanana()
         {
@@ -73,12 +77,8 @@ namespace MakingJam.Player
             if (active) StopMoving();
         }
 
-        // 설치와 미니게임이 겹쳐도 두 제한이 모두 풀려야 이동한다.
-        public void SetInstalling(bool active)
-        {
-            installing = active;
-            if (active) StopMoving();
-        }
+        // 설치 중에도 이동은 허용하고 다른 행동만 막는다.
+        public void SetInstalling(bool active) => installing = active;
 
         public void SetMinigame(bool active)
         {

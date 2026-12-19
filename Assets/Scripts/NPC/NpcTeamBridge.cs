@@ -17,7 +17,10 @@ namespace MakingJam.NPC
         readonly float[] ready = new float[4];
         NpcQuest? armed;
         Vector2 site;
-        bool placingBanana, timing, solving;
+        Vector2 bananaPreview;
+        const float BananaSeconds = .6f;
+        bool placingBanana, resumeBanana, timing, solving;
+        bool waitForSpaceRelease;
         float startedAt, cleanupAt;
         public int Strikes { get; private set; }
         public bool Playing => game && game.State == GameState.Playing;
@@ -75,6 +78,7 @@ namespace MakingJam.NPC
         void OnDestroy()
         {
             if (hudFont) Destroy(hudFont);
+            if (bananaIcon) Destroy(bananaIcon);
             if (game) { game.RoundStarted -= OnRound; game.GameEnded -= StopRound; }
             if (player) player.BananaRequested -= OnBanana;
             if (megaphone) megaphone.Used -= Call;
@@ -111,7 +115,7 @@ namespace MakingJam.NPC
             }
             armed = null;
             MessageUntil = cleanupAt = 0;
-            placingBanana = solving = timing = false;
+            placingBanana = resumeBanana = solving = timing = waitForSpaceRelease = false;
             player.SetMinigame(false);
             director.ResetRound();
         }
@@ -140,7 +144,9 @@ namespace MakingJam.NPC
 
         bool TryPlace(NpcQuest quest)
         {
-            if (!Playing || !player.CanAct || armed.HasValue || director.IncidentActive) return false;
+            if (!Playing || !player.CanAct || director.IncidentActive) return false;
+            if (armed.HasValue && !(quest == NpcQuest.Banana && armed == quest && director.TrapArmed))
+                return false;
             float wait = ready[(int)quest] - Time.time;
             if (wait > 0) { Show($"다시 설치하려면 {Mathf.CeilToInt(wait)}초"); return false; }
             return director.BeginSetup(quest);
@@ -148,11 +154,39 @@ namespace MakingJam.NPC
 
         void OnBanana(Vector2 position)
         {
-            if (armed == NpcQuest.Banana && !director.IncidentActive &&
-                Vector2.Distance(site, position) < 1.4f) { ClearPlacement(); return; }
+            if (!Playing || director.IncidentActive || (armed.HasValue && armed != NpcQuest.Banana)) return;
+            cleanupAt = 0;
+            resumeBanana = player.HasMoveInput;
+            if (resumeBanana) return;
             if (!TryPlace(NpcQuest.Banana)) return;
+            // 재설치가 끝날 때까지 기존 위치의 표시와 주민 판정을 유지한다.
+            bananaPreview = position;
             startedAt = Time.time;
             placingBanana = true;
+        }
+
+        void UpdateBanana()
+        {
+            bool held = Input.GetKey(player.BananaKey) && !Input.GetKeyDown(KeyCode.Escape);
+            if (resumeBanana)
+            {
+                if (!held || !player.CanAct || director.IncidentActive) resumeBanana = false;
+                else if (!player.HasMoveInput) OnBanana(player.transform.position);
+                return;
+            }
+
+            // 이동과 완료가 같은 프레임에 들어오면 취소가 우선이다.
+            if (!held || player.HasMoveInput)
+            {
+                placingBanana = false;
+                resumeBanana = held;
+                director.CancelSetup();
+            }
+            else if (Time.time - startedAt >= BananaSeconds)
+            {
+                placingBanana = false;
+                FinishPlacement(NpcQuest.Banana, bananaPreview, true);
+            }
         }
 
         void FinishPlacement(NpcQuest quest, Vector2 position, bool success)
@@ -162,7 +196,12 @@ namespace MakingJam.NPC
             armed = quest;
             site = position;
             if (quest == NpcQuest.Banana) director.ArmTrap(position, 0.55f);
-            else director.PrioritizeStop((int)quest - 1);
+            else
+            {
+                // 설치 때 누르던 Space로 증거까지 바로 치우지 않는다.
+                waitForSpaceRelease = true;
+                director.PrioritizeStop((int)quest - 1);
+            }
             Show(quest == NpcQuest.Banana ? "바나나 설치 완료 · 주민이 밟으면 사고 발생" : "설치 완료 · 지정 주민을 기다리는 중");
         }
 
@@ -182,7 +221,13 @@ namespace MakingJam.NPC
             trap.Text_Space.SetActive(trap.isInteractable);
         }
 
-        void OnBananaHit(NpcAgent victim) => Show("바나나 사고 발생 · 현장에서 Space로 구출!");
+        void OnBananaHit(NpcAgent victim)
+        {
+            if (placingBanana) director.CancelSetup();
+            placingBanana = resumeBanana = false;
+            cleanupAt = 0;
+            Show("바나나 사고 발생 · 현장에서 Space로 구출!");
+        }
 
         bool StartRescue(NpcQuest quest)
         {
@@ -230,17 +275,13 @@ namespace MakingJam.NPC
         void Update()
         {
             if (!Playing) return;
-            if (placingBanana)
+            if (!Input.GetKey(KeyCode.Space)) waitForSpaceRelease = false;
+            if (placingBanana || resumeBanana)
             {
-                bool done = Time.time - startedAt >= 0.55f;
-                if (done || !Input.GetKey(KeyCode.E) || Input.GetKeyDown(KeyCode.Escape))
-                {
-                    placingBanana = false;
-                    FinishPlacement(NpcQuest.Banana, player.transform.position, done);
-                }
+                UpdateBanana();
                 return;
             }
-            if (armed.HasValue && !director.IncidentActive && player.CanAct &&
+            if (!waitForSpaceRelease && armed.HasValue && !director.IncidentActive && player.CanAct &&
                 Vector2.Distance(site, player.transform.position) < 1.4f && Input.GetKey(KeyCode.Space))
             {
                 if (cleanupAt == 0) cleanupAt = Time.time;

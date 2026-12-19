@@ -8,6 +8,11 @@ namespace MakingJam.Core
         static GameAudio active;
         GameManager game;
         AudioSource music, effects, applause;
+        internal float MusicVolume
+        {
+            get => music.volume;
+            set => music.volume = value;
+        }
         float applauseVolume;
         float previousTime;
 

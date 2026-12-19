@@ -101,7 +101,7 @@ namespace MakingJam.NPC
         }
 
         // ---- 미니맵: 맵 전체(36×12유닛)를 그대로 줄인다 ----
-        static readonly Rect MapArea = new Rect(752, 434, 196, 65);
+        static readonly Rect MapArea = new Rect(0, 0, 196, 65);
         const float MapOpacity = .5f;
         SpriteRenderer townMap;
         bool mapLookedUp;
@@ -199,6 +199,19 @@ namespace MakingJam.NPC
                 .5f + (center.y - area.yMax) / (2 * radius.y),
                 area.width / (2 * radius.x), area.height / (2 * radius.y));
             GUI.DrawTextureWithTexCoords(area, nightMask, uv);
+        }
+
+        // 지도, 표식, 야간 시야에 같은 배율을 적용하고 아이템 카드와 아래 여백을 맞춘다.
+        void DrawCornerMap()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var previous = GUI.matrix;
+            float scale = HudScale * 2.2f;
+            var origin = new Vector3(Screen.width - Side * HudScale - (MapArea.width + 6) * scale,
+                Screen.height - Bottom * HudScale - (MapArea.height + 6) * scale, 0);
+            GUI.matrix = Matrix4x4.TRS(origin, Quaternion.identity, new Vector3(scale, scale, 1));
+            DrawMap();
+            GUI.matrix = previous;
         }
 
         void DrawMap()
@@ -446,7 +459,7 @@ namespace MakingJam.NPC
                 if (!cam) return;
                 DrawActors(cam);
                 DrawAction(cam);
-                DrawMap();
+                DrawCornerMap();
                 DrawPlayHud();
                 if (director.GraceRemaining > 0) Label(18, 87, 240, "들킨 직후 · 잠깐 의심이 쌓이지 않음", Mint);
                 if (Time.time < MessageUntil) Label(240, 110, 480, Message, Gold);

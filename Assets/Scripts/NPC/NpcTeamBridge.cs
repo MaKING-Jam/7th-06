@@ -77,6 +77,8 @@ namespace MakingJam.NPC
                 int index = i;
                 var trap = traps[i] = stops[i].GetComponent<TrapController>();
                 var quest = (NpcQuest)(i + 1);
+                var art = trap.GetComponentInChildren<MakingJam.Art.TrapArt>();
+                if (art) art.BindActors(quest);
                 var install = slots[i + 1].Installer = trap.GetComponent<TrapInstall>();
                 var solve = trap.GetComponent<TrapSolve>();
                 install.Begin = () => TryPlace(quest);

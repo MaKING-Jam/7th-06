@@ -1,0 +1,264 @@
+using System;
+using UnityEditor;
+using UnityEngine;
+
+namespace MakingJam.NPC
+{
+    public static class NpcLogicChecks
+    {
+        [MenuItem("Tools/NPC/Run Logic Checks")]
+        public static void Run()
+        {
+            CheckTuning();
+            CheckPatrol();
+            CheckMapPatrol();
+            CheckWitness();
+            CheckOfficer();
+            var searcher = new PatrolBrain(true, Vector2.zero, null, 3);
+            searcher.Search(1.5f);
+            Require(searcher.State == NpcState.Searching, "search");
+            for (int i = 0; i < 16; i++) Step(searcher);
+            Require(searcher.State == NpcState.Patrol, "resume after search");
+            var visitor = new PatrolBrain(false, Vector2.zero, new[] { Vector2.left * 12 }, 5);
+            visitor.SetVisits(new[] { Vector2.right });
+            visitor.PrioritizeVisit(0);
+            for (int i = 0; i < 10; i++) Step(visitor);
+            Require(visitor.Position.x > .9f, "prioritize armed quest");
+            CheckCrowd();
+            CheckChaseAndVisits();
+            CheckInspection();
+            CheckSlip();
+            Debug.Log("NPC patrol, vision, report, dispatch, slip and inspection checks passed.");
+        }
+
+        public static void RunBatch()
+        {
+            try { Run(); EditorApplication.Exit(0); }
+            catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }
+        }
+
+        static void Require(bool condition, string label)
+        {
+            if (!condition) throw new InvalidOperationException("NPC check failed: " + label);
+        }
+
+        static NpcSignal Step(PatrolBrain actor, bool visible = false, bool installing = false)
+        {
+            float gain = installing ? 100 * (actor.Officer ? 2.5f : 1) : 0;
+            return actor.Tick(0.1f, visible, gain, Vector2.right * 3,
+                actor.Officer ? NpcTuning.OfficerDecay : 12, 0);
+        }
+
+        static void CheckTuning()
+        {
+            // 기획안 수치: 1유닛 = 60.33px
+            Require(Mathf.Abs(NpcTuning.Px(2172) - 36) < .001f, "map width");
+            Require(Mathf.Abs(NpcTuning.ResidentRange - 3.149f) < .01f, "resident range 190px");
+            Require(Mathf.Abs(NpcTuning.OfficerDispatch - 2.072f) < .01f, "dispatch speed 125px");
+            Require(NpcTuning.BananaMultiplier(NpcTuning.Px(200)) == 2 &&
+                    NpcTuning.BananaMultiplier(NpcTuning.Px(400)) == 1.5f &&
+                    NpcTuning.BananaMultiplier(NpcTuning.Px(500)) == 1, "banana proximity multiplier");
+            Require(NpcTuning.RepeatFactor(0) == 1 && Mathf.Abs(NpcTuning.RepeatFactor(1) - .8f) < .001f &&
+                    NpcTuning.RepeatFactor(9) == .4f, "repeat factor -20% min 40%");
+            Require(Mathf.Abs(NpcTuning.SlipSpeed * NpcTuning.SlipSeconds - NpcTuning.Px(210)) < .001f, "slip 210px");
+        }
+
+        static void CheckMapPatrol()
+        {
+            int routes = NpcDirector.RouteCount;
+            for (int i = 0; i <= routes * 2; i++)
+            {
+                bool police = i == routes * 2;
+                var path = NpcDirector.MapPatrol(i, police);
+                foreach (var point in path)
+                {
+                    Require(NpcTuning.Walkable.Contains(point), "route inside walkable area");
+                    // 분수와 공사장 펜스 위를 지나지 않는다.
+                    Require(!InFountain(point), "route avoids obstacles " + i);
+                }
+                for (int k = 0; k < path.Length; k++)
+                {
+                    Vector2 a = path[k], b = path[(k + 1) % path.Length];
+                    for (float t = 0; t <= 1; t += .02f)
+                    {
+                        var p = Vector2.Lerp(a, b, t);
+                        Require(!InFountain(p), $"segment avoids obstacles {i}:{k}");
+                    }
+                }
+            }
+            var officerPath = NpcDirector.MapPatrol(0, true);
+            Require(officerPath.Length == 9, "nine officer patrol points");
+        }
+
+        static bool InFountain(Vector2 p)
+        {
+            Vector2 d = p - new Vector2(-13.6f, -1.5f);
+            return d.x * d.x / (1.4f * 1.4f) + d.y * d.y / (.8f * .8f) < 1;
+        }
+
+
+        static void CheckPatrol()
+        {
+            var path = new[] { Vector2.zero, Vector2.up, Vector2.one, Vector2.right };
+            for (int seed = 0; seed < 10; seed++)
+            {
+                var actor = new PatrolBrain(false, Vector2.zero, path, seed);
+                int visited = 0;
+                for (int frame = 0; frame < 55; frame++)
+                {
+                    Step(actor);
+                    for (int i = 0; i < path.Length; i++)
+                        if (Vector2.Distance(actor.Position, path[i]) < 0.01f) visited |= 1 << i;
+                }
+                Require(visited == 15, "all waypoints");
+            }
+        }
+
+        static void CheckWitness()
+        {
+            var a = new PatrolBrain(false, Vector2.zero, null, 0);
+            var b = new PatrolBrain(false, Vector2.zero, null, 1);
+            Require(a.InView(Vector2.right, 1, 60), "range boundary");
+            Require(!a.InView(Vector2.left, 1, 60) && !a.InView(Vector2.up, 1, 60), "behind/side");
+            Require(!a.InView(Vector2.right * 2, 1, 60), "outside");
+            Step(a, true, true);
+            Require(Mathf.Approximately(a.Suspicion, 10) && b.Suspicion == 0, "independent meters");
+            Step(a);
+            Require(a.Suspicion > 0 && a.Suspicion < 10, "decay");
+            for (int i = 0; i < 10; i++)
+                Require(Step(a, true, true) == NpcSignal.None, "no instant report");
+            Require(a.State == NpcState.Witness, "witness");
+            int reports = 0;
+            for (int i = 0; i < 25; i++)
+                if (Step(a, true, true) == NpcSignal.Report) reports++;
+            Require(reports == 1 && a.State == NpcState.Patrol, "single report and return");
+            var c = new PatrolBrain(false, Vector2.zero, null, 2);
+            c.RaiseSuspicion(100);
+            c.ForgetReport();
+            Require(c.State == NpcState.Patrol && c.Suspicion == 0, "forget report after strike");
+        }
+
+        static void CheckCrowd()
+        {
+            var actor = new PatrolBrain(false, Vector2.zero, null, 0);
+            actor.Gather(Vector2.right, Vector2.one);
+            Step(actor);
+            Require(!actor.IsWatching, "exclude en route");
+            Step(actor);
+            Step(actor);
+            Require(actor.IsWatching && actor.Focus == Vector2.one, "count on arrival");
+            actor.Release(false);
+            Require(actor.RaiseSuspicion(100), "megaphone witness");
+            actor.Gather(Vector2.right, Vector2.one);
+            Step(actor);
+            actor.Release(false);
+            Require(actor.State == NpcState.Witness, "resume report");
+            actor.Gather(Vector2.right, Vector2.one);
+            Step(actor);
+            actor.Release(true);
+            Require(actor.State == NpcState.Patrol && actor.Suspicion == 0, "forgive after rescue");
+            actor.ResetObservation();
+            actor.Fall();
+            actor.Gather(Vector2.one, Vector2.one);
+            Step(actor, true, true);
+            Require(actor.State == NpcState.Victim && !actor.IsWatching, "exclude victim");
+        }
+
+        static void CheckChaseAndVisits()
+        {
+            var police = new PatrolBrain(true, Vector2.zero, null, 0);
+            police.Chase(Vector2.right, 5, 1);
+            Step(police);
+            Require(police.Position.x > 0, "pursuit");
+            for (int i = 0; i < 3; i++) Step(police);
+            Require(police.State == NpcState.Searching, "search at last sighting");
+            police.Track(Vector2.up);
+            Require(police.State == NpcState.Chasing, "reacquire");
+            for (int i = 0; i < 55; i++) Step(police);
+            Require(police.State == NpcState.Patrol, "pursuit timeout");
+            police.Chase(Vector2.right, 5, 1);
+            police.Dispatch(Vector2.up);
+            police.Chase(Vector2.left, 5, 1);
+            Require(police.State == NpcState.Responding, "dispatch priority");
+
+            var actor = new PatrolBrain(false, Vector2.zero, new[] { Vector2.zero }, 1);
+            actor.SetVisits(new[] { Vector2.right, Vector2.up, Vector2.one });
+            int visited = 0;
+            for (int i = 0; i < 90; i++)
+            {
+                Step(actor);
+                if (Vector2.Distance(actor.Position, Vector2.right) < .1f) visited |= 1;
+                if (Vector2.Distance(actor.Position, Vector2.up) < .1f) visited |= 2;
+                if (Vector2.Distance(actor.Position, Vector2.one) < .1f) visited |= 4;
+            }
+            Require(visited == 7, "all fixed quests");
+
+            var ordered = new PatrolBrain(false, Vector2.zero, null, 4) { Ordered = true };
+            ordered.SetVisits(new[] { Vector2.right, Vector2.one, Vector2.up });
+            int order = 0;
+            for (int i = 0; i < 60 && order < 3; i++)
+            {
+                Step(ordered);
+                var expected = order == 0 ? Vector2.right : order == 1 ? Vector2.one : Vector2.up;
+                if (Vector2.Distance(ordered.Position, expected) < .01f) order++;
+            }
+            Require(order == 3, "regulars keep stop order");
+        }
+
+        // 정의로 의심은 주민의 3배로 쌓이고 안 보면 초당 8씩 줄어든다.
+        static void CheckOfficer()
+        {
+            var a = new PatrolBrain(true, Vector2.zero, null, 0);
+            Step(a, true, true);
+            Require(Mathf.Approximately(a.Suspicion, 25), "officer gain");
+            Step(a, false, true);
+            Require(Mathf.Abs(a.Suspicion - 24.2f) < .01f, "officer decay 8/s");
+            for (int i = 0; i < 3; i++)
+                Require(Step(a, true, true) == NpcSignal.None, "continuous sight");
+            Require(Step(a, true, true) == NpcSignal.Spotted, "officer detection");
+            Require(Step(a, true, true) == NpcSignal.None, "no duplicate");
+            a.Dispatch(Vector2.up);
+            Step(a);
+            a.ResumePatrol();
+            Require(Step(a) == NpcSignal.None && a.State == NpcState.Patrol, "cancel");
+            a.Dispatch(Vector2.right * 2);
+            int arrivals = 0;
+            for (int i = 0; i < 20; i++)
+                if (Step(a) == NpcSignal.Arrived) arrivals++;
+            Require(arrivals == 1 && a.State == NpcState.OnSite, "arrival once");
+            a.ResetObservation();
+            Require(a.State == NpcState.Patrol && a.Suspicion == 0, "reset");
+            Require(!new PatrolBrain(true, Vector2.zero, null, 0).RaiseSuspicion(15), "megaphone +15 alone is safe");
+        }
+
+        // 구출이 끝나면 3초 기다렸다가 증거로 걸어가 25px 안에서 발견한다.
+        static void CheckInspection()
+        {
+            var police = new PatrolBrain(true, Vector2.zero, null, 0) { InspectSpeed = 1, FoundTolerance = .4f };
+            police.Inspect(Vector2.right * 2, 3);
+            for (int i = 0; i < 29; i++) Require(Step(police) == NpcSignal.None, "wait before inspecting");
+            Require(police.Position == Vector2.zero, "stand still while waiting");
+            int found = 0;
+            for (int i = 0; i < 40; i++) if (Step(police) == NpcSignal.Found) found++;
+            Require(found == 1 && police.State == NpcState.Patrol, "evidence found once");
+        }
+
+        // 바나나: 감속 없이 일정 속도로 미끄러진 뒤 멈추고, 부딪힌 주민은 5초 기절한다.
+        static void CheckSlip()
+        {
+            var victim = new PatrolBrain(false, Vector2.zero, null, 0);
+            victim.Slide(Vector2.right * 3, .7f, true);
+            var signal = NpcSignal.None;
+            for (int i = 0; i < 8 && signal != NpcSignal.Stopped; i++) signal = Step(victim, true, true);
+            Require(signal == NpcSignal.Stopped && victim.State == NpcState.Victim, "victim stops");
+            Require(Mathf.Abs(victim.Position.x - 2.1f) < .31f, "slide distance");
+            Require(victim.Suspicion == 0, "victim sees nothing");
+            var bumped = new PatrolBrain(false, Vector2.zero, null, 1);
+            bumped.Slide(Vector2.right, .45f, false);
+            for (int i = 0; i < 5; i++) Step(bumped);
+            Require(bumped.State == NpcState.Stunned, "bumped resident stunned");
+            for (int i = 0; i < 52; i++) Step(bumped, true, true);
+            Require(bumped.State == NpcState.Patrol, "recover after 5 seconds");
+        }
+    }
+}

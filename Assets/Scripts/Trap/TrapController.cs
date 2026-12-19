@@ -13,6 +13,7 @@ public class TrapController : MonoBehaviour
     public state currentState;
 
     public bool isInteractable;
+    public System.Func<MakingJam.NPC.NpcAgent, bool> TryCatchResident;
 
     private void Start()
     {
@@ -44,11 +45,12 @@ public class TrapController : MonoBehaviour
 
         else if(other.gameObject.tag == "NPC")
         {
-            if(currentState == state.Installed)
+            if(currentState == state.Installed && (TryCatchResident == null ||
+                TryCatchResident(other.GetComponentInParent<MakingJam.NPC.NpcAgent>())))
             {
                 CompleteState();
 
-                Debug.Log("NPC Caught");
+                Text_Space.SetActive(isInteractable);
             }
         }
     }

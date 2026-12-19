@@ -975,7 +975,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   trap: {fileID: 5944804935805047798}
-  gage_speed: 50
+  installSeconds: 2.6
 --- !u!114 &8922848282418660883
 MonoBehaviour:
   m_ObjectHideFlags: 0

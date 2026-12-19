@@ -1,0 +1,476 @@
+using System;
+using MakingJam.Core;
+using MakingJam.Items;
+using MakingJam.Player;
+using UnityEngine;
+
+namespace MakingJam.NPC
+{
+    // 장치 4종의 설치 → 사고 → 구출 → 증거 → 쿨타임을 장치마다 따로 관리한다.
+    [RequireComponent(typeof(NpcDirector))]
+    public sealed partial class NpcTeamBridge : MonoBehaviour
+    {
+        [SerializeField] GameManager game;
+        [SerializeField] PlayerController player;
+        [SerializeField] Megaphone megaphone;
+        NpcDirector director;
+        readonly TrapController[] traps = new TrapController[3];
+
+        public enum Phase { Idle, Placed, Slipping, Incident, Evidence }
+        sealed class Slot
+        {
+            public Phase Phase;
+            public Vector2 Site;
+            public float Bonus = 1, Repeat = 1;
+            public NpcIncident Incident;
+            public float ReadyAt;
+            public float EvidenceExpires;
+            public bool Inspected;
+            public SpriteRenderer EvidenceView;
+            public SpriteRenderer Ring;
+        }
+        readonly Slot[] slots = { new Slot(), new Slot(), new Slot(), new Slot() };
+
+        Vector2 bananaPreview;
+        const float BananaSeconds = .6f;
+        bool placingBanana, resumeBanana, timing;
+        NpcQuest? solving;
+        NpcQuest? cleaning;
+        float cleanupProgress;
+        bool waitForSpaceRelease;
+        float startedAt;
+        public int Strikes { get; private set; }
+        public bool Playing => game && game.State == GameState.Playing;
+        public enum Outcome { Player, Officer, Miss }
+        // 장치, 결과, 관객 수(사고 지점 150px 안), 플레이어 박수 배수(반복 × 정의로 근처). 정의로 몫이면 0.
+        public event Action<NpcQuest, Outcome, int, float> RescueEnded;
+        // 바나나 연쇄 충돌: 콤보 번호, 즉시 더할 점수(40 × 콤보 번호)
+        public event Action<int, int> ComboScored;
+        public event Action<int> StrikeChanged;
+        public string Message { get; private set; }
+        public float MessageUntil { get; private set; }
+
+        public Phase PhaseOf(NpcQuest quest) => slots[(int)quest].Phase;
+        public float CooldownOf(NpcQuest quest) => Mathf.Max(0, slots[(int)quest].ReadyAt - director.Now);
+
+        internal void Connect(PlayerController target, Transform[] stops)
+        {
+            director = GetComponent<NpcDirector>();
+            player = target;
+            var panel = FindFirstObjectByType<PlayerSandbox>();
+            if (panel && panel.player == player)
+            {
+                game = panel.game;
+                megaphone = panel.megaphone;
+            }
+            if (!game) game = FindFirstObjectByType<GameManager>();
+            if (!megaphone) megaphone = FindFirstObjectByType<Megaphone>();
+            if (!game || !megaphone) { Debug.LogError("NPC requires GameManager and Megaphone", this); return; }
+            if (!player.GetComponent<MakingJam.Art.PlayerArt>()) player.gameObject.AddComponent<MakingJam.Art.PlayerArt>();
+            player.BananaKey = KeyCode.E;
+            megaphone.CallKey = KeyCode.Q;
+            megaphone.Cooldown = 12;
+            for (int i = 0; i < stops.Length; i++)
+            {
+                if (!stops[i]) continue;
+                int index = i;
+                var trap = traps[i] = stops[i].GetComponent<TrapController>();
+                var quest = (NpcQuest)(i + 1);
+                var install = trap.GetComponent<TrapInstall>();
+                var solve = trap.GetComponent<TrapSolve>();
+                install.Begin = () => TryPlace(quest);
+                install.Finish = ok => FinishPlacement(quest, trap.transform.position, ok);
+                trap.TryCatchResident = actor => TryCatch(index, actor);
+                solve.CanStart = () => StartRescue(quest);
+                solve.Finished = ok => Finish(quest, ok ? Outcome.Player : Outcome.Miss);
+            }
+            director.QuestStopReached += OnVisit;
+            director.TrapTriggered += OnBananaHit;
+            director.IncidentStarted += OnIncidentStarted;
+            director.IncidentExpired += OnIncidentExpired;
+            director.OfficerArrived += OnArrival;
+            director.EvidenceFound += OnEvidenceFound;
+            director.Detected += OnDetected;
+            director.ComboScored += OnCombo;
+            director.InstallationChanged += player.SetInstalling;
+            director.AlertRaised += Show;
+            player.BananaRequested += OnBanana;
+            megaphone.Used += Call;
+            game.RoundStarted += OnRound;
+            game.GameEnded += StopRound;
+            director.enabled = Playing;
+            if (Playing) OnRound(game.CurrentRound);
+        }
+
+        void OnDestroy()
+        {
+            if (bananaIcon) Destroy(bananaIcon);
+            if (ringSprite) { Destroy(ringSprite.texture); Destroy(ringSprite); }
+            if (game) { game.RoundStarted -= OnRound; game.GameEnded -= StopRound; }
+            if (player) player.BananaRequested -= OnBanana;
+            if (megaphone) megaphone.Used -= Call;
+        }
+
+        void Show(string text) { Message = text; MessageUntil = Time.time + 2.5f; }
+
+        void OnRound(Round round)
+        {
+            director.enabled = true;
+            ResetActions();
+            director.SetAfternoon(round == Round.Afternoon);
+            if (round == Round.Morning)
+            {
+                Strikes = 0;
+                StrikeChanged?.Invoke(0);
+            }
+            Show(round == Round.Morning ? "1라운드 아침 · 주민이 안 볼 때 사고를 꾸미세요" :
+                round == Round.Afternoon ? "2라운드 낮 · 주민 10명이 더 나왔습니다" : "3라운드 밤 · 주민이 다시 줄었습니다");
+        }
+
+        void StopRound()
+        {
+            ResetActions();
+            director.enabled = false;
+        }
+
+        // 라운드가 바뀌면 진행 중인 사고·증거·쿨타임과 반복 페널티를 모두 비운다.
+        void ResetActions()
+        {
+            foreach (var trap in traps)
+            {
+                if (!trap) continue;
+                trap.GetComponent<TrapInstall>().Cancel();
+                ResetTrap(trap);
+            }
+            foreach (var slot in slots)
+            {
+                slot.Phase = Phase.Idle;
+                slot.Incident = null;
+                slot.ReadyAt = 0;
+                slot.Inspected = false;
+                if (slot.EvidenceView) slot.EvidenceView.enabled = false;
+                if (slot.Ring) slot.Ring.enabled = false;
+            }
+            MessageUntil = 0;
+            cleaning = null;
+            cleanupProgress = 0;
+            solving = null;
+            placingBanana = resumeBanana = timing = waitForSpaceRelease = false;
+            player.SetMinigame(false);
+            director.ResetRound();
+        }
+
+        static void ResetTrap(TrapController trap)
+        {
+            trap.GetComponent<TrapSolve>().Cancel();
+            trap.currentState = TrapController.state.Init;
+            trap.Text_Space.SetActive(trap.isInteractable);
+            trap.Slider.SetActive(false);
+        }
+
+        void OnDetected(NpcAgent actor, NpcQuest? quest)
+        {
+            if (!Playing) return;
+            Strikes++;
+            StrikeChanged?.Invoke(Strikes);
+            // 들킴이 찍힌 사건의 증거는 바로 사라진다.
+            if (quest.HasValue && slots[(int)quest.Value].Phase == Phase.Evidence) ClearEvidence(quest.Value);
+            if (Strikes >= 3) game.EndGame();
+        }
+
+        void Call(Vector2 origin, float radius, float suspicion)
+        {
+            director.UseMegaphone(origin, NpcTuning.MegaphoneRadius, NpcTuning.MegaphoneResident,
+                NpcTuning.MegaphoneOfficer);
+            Show(director.IncidentActive ? "확성기 · 주변 주민을 사고 현장으로! (의심 +22)" :
+                "확성기 · 주변 주민을 내 쪽으로! (의심 +22)");
+        }
+
+        bool TryPlace(NpcQuest quest)
+        {
+            if (!Playing || !player.CanAct || solving.HasValue || cleaning.HasValue) return false;
+            var slot = slots[(int)quest];
+            if (slot.Phase == Phase.Evidence) { Show("증거부터 치워야 해요"); return false; }
+            bool relocate = quest == NpcQuest.Banana && slot.Phase == Phase.Placed && director.TrapArmed;
+            if (slot.Phase != Phase.Idle && !relocate) return false;
+            float wait = slot.ReadyAt - director.Now;
+            if (wait > 0) { Show($"다시 쓰려면 {Mathf.CeilToInt(wait)}초"); return false; }
+            return director.BeginSetup(quest);
+        }
+
+        void OnBanana(Vector2 position)
+        {
+            var slot = slots[(int)NpcQuest.Banana];
+            if (!Playing || (slot.Phase != Phase.Idle && slot.Phase != Phase.Placed)) return;
+            resumeBanana = player.HasMoveInput;
+            if (resumeBanana) return;
+            if (!TryPlace(NpcQuest.Banana)) return;
+            // 재설치가 끝날 때까지 기존 위치의 표시와 주민 판정을 유지한다.
+            bananaPreview = position;
+            startedAt = Time.time;
+            placingBanana = true;
+        }
+
+        void UpdateBanana()
+        {
+            bool held = Input.GetKey(player.BananaKey) && !Input.GetKeyDown(KeyCode.Escape);
+            var slot = slots[(int)NpcQuest.Banana];
+            bool usable = slot.Phase == Phase.Idle || slot.Phase == Phase.Placed;
+            if (resumeBanana)
+            {
+                if (!held || !usable) resumeBanana = false;
+                else if (!player.HasMoveInput && player.CanAct) OnBanana(player.transform.position);
+                return;
+            }
+
+            // 이동과 완료가 같은 프레임에 들어오면 취소가 우선이다.
+            if (!held || player.HasMoveInput || !usable)
+            {
+                placingBanana = false;
+                resumeBanana = held && usable;
+                director.CancelSetup();
+            }
+            else if (Time.time - startedAt >= BananaSeconds)
+            {
+                placingBanana = false;
+                FinishPlacement(NpcQuest.Banana, bananaPreview, true);
+            }
+        }
+
+        void FinishPlacement(NpcQuest quest, Vector2 position, bool success)
+        {
+            if (!success) { director.CancelSetup(); return; }
+            var slot = slots[(int)quest];
+            slot.Bonus = director.CompleteSetup(position);
+            slot.Repeat = director.LastRepeatFactor;
+            slot.Phase = Phase.Placed;
+            slot.Site = position;
+            if (quest == NpcQuest.Banana) director.ArmTrap(position);
+            else
+            {
+                // 설치 때 누르던 Space로 다른 행동이 바로 시작되지 않게 한다.
+                waitForSpaceRelease = true;
+                director.PrioritizeStop((int)quest - 1);
+            }
+            Show(quest == NpcQuest.Banana
+                ? slot.Bonus > 1 ? $"바나나 설치 · 정의로 근처 박수 ×{slot.Bonus:0.#}" : "바나나 설치 · 주민이 밟으면 사고 발생"
+                : "설치 완료 · 단골 주민이 지나가길 기다리는 중");
+        }
+
+        bool TryCatch(int i, NpcAgent actor)
+        {
+            var quest = (NpcQuest)(i + 1);
+            var slot = slots[(int)quest];
+            if (!Playing || slot.Phase != Phase.Placed || !director.IsVisitor(i, actor) ||
+                actor.Brain.State != NpcState.Patrol) return false;
+            return director.BeginIncident(quest, slot.Site, actor) != null;
+        }
+
+        void OnVisit(int index, NpcAgent actor)
+        {
+            var trap = traps[index];
+            if (!trap || trap.currentState != TrapController.state.Installed || !TryCatch(index, actor)) return;
+            trap.CompleteState();
+            trap.Text_Space.SetActive(trap.isInteractable);
+        }
+
+        void OnBananaHit(NpcAgent victim)
+        {
+            if (placingBanana) director.CancelSetup();
+            placingBanana = resumeBanana = false;
+            slots[(int)NpcQuest.Banana].Phase = Phase.Slipping;
+            Show("주민이 바나나를 밟았다!");
+        }
+
+        void OnCombo(int combo, int points)
+        {
+            Show($"연쇄 충돌 {combo}콤보! +{points}");
+            ComboScored?.Invoke(combo, points);
+        }
+
+        void OnIncidentStarted(NpcIncident incident)
+        {
+            var slot = slots[(int)incident.Quest];
+            slot.Phase = Phase.Incident;
+            slot.Incident = incident;
+            slot.Site = incident.Position;
+            Show(incident.Quest == NpcQuest.Banana ? "바나나 사고! 정의로보다 먼저 Space로 구출" :
+                "사고 발생! 정의로보다 먼저 Space로 구출");
+        }
+
+        bool StartRescue(NpcQuest quest)
+        {
+            var slot = slots[(int)quest];
+            if (!Playing || slot.Phase != Phase.Incident || slot.Incident == null || slot.Incident.Resolved ||
+                solving.HasValue || cleaning.HasValue || !player.CanAct) return false;
+            solving = quest;
+            player.SetMinigame(true);
+            director.Frozen = true;
+            return true;
+        }
+
+        void OnArrival(NpcIncident incident)
+        {
+            if (solving == incident.Quest) return;
+            Finish(incident.Quest, Outcome.Officer);
+        }
+
+        void OnIncidentExpired(NpcIncident incident)
+        {
+            var slot = slots[(int)incident.Quest];
+            if (slot.Incident != incident) return;
+            if (solving == incident.Quest) EndMinigame();
+            LeaveEvidence(incident.Quest, false, 0);
+            Show("아무도 구하지 않아 주민이 혼자 일어났습니다");
+        }
+
+        // 먼저 끝난 결과만 관객을 가진다. 늦게 들어온 미니게임 콜백은 다시 점수를 내지 못한다.
+        void Finish(NpcQuest quest, Outcome result)
+        {
+            var slot = slots[(int)quest];
+            var incident = slot.Incident;
+            if (slot.Phase != Phase.Incident || incident == null || incident.Resolved) return;
+            int audience = incident.Audience;
+            float factor = result == Outcome.Officer ? 0 : slot.Bonus * slot.Repeat;
+            if (solving == quest) EndMinigame();
+            director.ResolveIncident(incident, true, result == Outcome.Player);
+            LeaveEvidence(quest, true, result == Outcome.Officer ? NpcTuning.OfficerRescueWait : NpcTuning.PlayerRescueWait);
+            Show(result == Outcome.Officer ? $"정의로가 먼저 구출! 관객 {audience}명의 박수는 정의로에게" :
+                result == Outcome.Player ? $"구출 성공! 관객 {audience}명 · 박수 ×{factor:0.##}" :
+                $"아슬아슬 구출 · 관객 {audience}명");
+            RescueEnded?.Invoke(quest, result, audience, factor);
+        }
+
+        void EndMinigame()
+        {
+            solving = null;
+            timing = false;
+            player.SetMinigame(false);
+            director.Frozen = false;
+        }
+
+        // 사고마다 증거가 하나 남는다. 정의로가 조사하러 오지 않는 증거는 30초 뒤 사라진다.
+        void LeaveEvidence(NpcQuest quest, bool inspect, float delay)
+        {
+            var slot = slots[(int)quest];
+            slot.Phase = Phase.Evidence;
+            slot.Incident = null;
+            slot.Inspected = inspect;
+            slot.EvidenceExpires = director.Now + NpcTuning.EvidenceLifetime;
+            if (quest == NpcQuest.Banana) director.DisarmTrap();
+            else
+            {
+                var trap = traps[(int)quest - 1];
+                trap.GetComponent<TrapSolve>().Cancel();
+                trap.currentState = TrapController.state.Solved;
+                trap.Text_Space.SetActive(false);
+            }
+            if (inspect) director.RequestInspection(quest, slot.Site, delay);
+        }
+
+        void ClearEvidence(NpcQuest quest)
+        {
+            var slot = slots[(int)quest];
+            if (slot.Phase != Phase.Evidence) return;
+            director.CancelInspection(quest);
+            if (cleaning == quest) StopCleanup();
+            slot.Phase = Phase.Idle;
+            slot.Inspected = false;
+            slot.ReadyAt = director.Now + NpcTuning.DeviceCooldown;
+            if (quest != NpcQuest.Banana) ResetTrap(traps[(int)quest - 1]);
+        }
+
+        void OnEvidenceFound(NpcQuest quest)
+        {
+            if (!Playing || slots[(int)quest].Phase != Phase.Evidence) return;
+            director.RegisterStrike(director.Officer, quest, "정의로가 증거를 찾았습니다!");
+        }
+
+        void StopCleanup()
+        {
+            cleaning = null;
+            director.EndCleanup();
+        }
+
+        NpcQuest? EvidenceInReach()
+        {
+            Vector2 p = player.transform.position;
+            NpcQuest? best = null;
+            float distance = NpcTuning.CleanupRange;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i].Phase != Phase.Evidence) continue;
+                float d = Vector2.Distance(p, slots[i].Site);
+                if (d > distance) continue;
+                distance = d;
+                best = (NpcQuest)i;
+            }
+            return best;
+        }
+
+        float TimingPosition => Mathf.PingPong((Time.time - startedAt) * 1.8f, 1);
+
+        void Update()
+        {
+            if (!Playing) return;
+            if (!Input.GetKey(KeyCode.Space)) waitForSpaceRelease = false;
+            ExpireEvidence();
+            UpdateViews();
+            if (placingBanana || resumeBanana)
+            {
+                UpdateBanana();
+                return;
+            }
+            if (timing)
+            {
+                if (Time.time - startedAt > 4) Finish(NpcQuest.Banana, Outcome.Miss);
+                else if (Input.GetKeyDown(KeyCode.Space))
+                    Finish(NpcQuest.Banana, Mathf.Abs(TimingPosition - .5f) <= .14f ? Outcome.Player : Outcome.Miss);
+                return;
+            }
+            if (solving.HasValue) return;
+            UpdateCleanup();
+            if (cleaning.HasValue || waitForSpaceRelease || !Input.GetKeyDown(KeyCode.Space)) return;
+            var banana = slots[(int)NpcQuest.Banana];
+            if (banana.Phase == Phase.Incident &&
+                Vector2.Distance(player.transform.position, banana.Site) <= NpcTuning.RescueRange &&
+                StartRescue(NpcQuest.Banana))
+            {
+                timing = true;
+                startedAt = Time.time;
+            }
+        }
+
+        // Space 꾹 0.8초. 중간에 놓으면 게이지가 줄어든다.
+        void UpdateCleanup()
+        {
+            var target = EvidenceInReach();
+            bool held = Input.GetKey(KeyCode.Space) && !waitForSpaceRelease && player.CanMove && target.HasValue;
+            if (cleaning.HasValue && (!held || target != cleaning)) StopCleanup();
+            if (held && !cleaning.HasValue && !director.Installing && director.BeginCleanup(target.Value))
+                cleaning = target;
+            if (cleaning.HasValue)
+            {
+                cleanupProgress += Time.deltaTime / NpcTuning.CleanupSeconds;
+                if (cleanupProgress >= 1)
+                {
+                    var quest = cleaning.Value;
+                    cleanupProgress = 0;
+                    ClearEvidence(quest);
+                    Show("증거를 치웠습니다 · 20초 뒤 다시 사용 가능");
+                }
+            }
+            else cleanupProgress = Mathf.Max(0, cleanupProgress - Time.deltaTime / NpcTuning.CleanupSeconds);
+        }
+
+        void ExpireEvidence()
+        {
+            for (int i = 0; i < slots.Length; i++)
+            {
+                var slot = slots[i];
+                if (slot.Phase == Phase.Evidence && !slot.Inspected && director.Now >= slot.EvidenceExpires)
+                    ClearEvidence((NpcQuest)i);
+            }
+        }
+    }
+}

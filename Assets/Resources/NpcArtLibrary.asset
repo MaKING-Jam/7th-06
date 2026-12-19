@@ -1,0 +1,352 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98340da000959d64f827899633c46b07, type: 3}
+  m_Name: NpcArtLibrary
+  m_EditorClassIdentifier: 
+  officer:
+    id: uiro
+    walk:
+    - {fileID: -8194254733568378422, guid: c169ffcb84dd1da4387fe5c9e67804ba, type: 3}
+    - {fileID: 3519914156360193250, guid: c169ffcb84dd1da4387fe5c9e67804ba, type: 3}
+    - {fileID: 2951251379832397612, guid: c169ffcb84dd1da4387fe5c9e67804ba, type: 3}
+    - {fileID: 4640971203651652395, guid: c169ffcb84dd1da4387fe5c9e67804ba, type: 3}
+    - {fileID: -1467173122556461143, guid: c169ffcb84dd1da4387fe5c9e67804ba, type: 3}
+    - {fileID: -8196685867557215882, guid: c169ffcb84dd1da4387fe5c9e67804ba, type: 3}
+    - {fileID: 4158461992304580429, guid: c169ffcb84dd1da4387fe5c9e67804ba, type: 3}
+    - {fileID: 6729593905623661712, guid: c169ffcb84dd1da4387fe5c9e67804ba, type: 3}
+    - {fileID: -4322915274448044633, guid: c169ffcb84dd1da4387fe5c9e67804ba, type: 3}
+    - {fileID: 5751483274582306906, guid: c169ffcb84dd1da4387fe5c9e67804ba, type: 3}
+    - {fileID: -1278814746379809155, guid: c169ffcb84dd1da4387fe5c9e67804ba, type: 3}
+    - {fileID: -4021698403118801561, guid: c169ffcb84dd1da4387fe5c9e67804ba, type: 3}
+    run:
+    - {fileID: -477043372092829391, guid: b852c4f7601aa784a9529025081daa52, type: 3}
+    - {fileID: -942076815236291683, guid: b852c4f7601aa784a9529025081daa52, type: 3}
+    - {fileID: -46659669346129240, guid: b852c4f7601aa784a9529025081daa52, type: 3}
+    - {fileID: -8951925693779826533, guid: b852c4f7601aa784a9529025081daa52, type: 3}
+    - {fileID: 8080678224482079970, guid: b852c4f7601aa784a9529025081daa52, type: 3}
+    - {fileID: -1964558603773679343, guid: b852c4f7601aa784a9529025081daa52, type: 3}
+    - {fileID: -2155868881339432137, guid: b852c4f7601aa784a9529025081daa52, type: 3}
+    - {fileID: 4245848697940901952, guid: b852c4f7601aa784a9529025081daa52, type: 3}
+    - {fileID: -1487576627321675558, guid: b852c4f7601aa784a9529025081daa52, type: 3}
+    - {fileID: -8006105530831799796, guid: b852c4f7601aa784a9529025081daa52, type: 3}
+    - {fileID: 4661286361320485230, guid: b852c4f7601aa784a9529025081daa52, type: 3}
+    - {fileID: -6516109373012896681, guid: b852c4f7601aa784a9529025081daa52, type: 3}
+    idle:
+    - {fileID: 7656409994111457125, guid: b0b229f12d930f4419335e023b544f30, type: 3}
+    - {fileID: 2971221766717909460, guid: b0b229f12d930f4419335e023b544f30, type: 3}
+    - {fileID: 6426551540401246837, guid: b0b229f12d930f4419335e023b544f30, type: 3}
+    - {fileID: 813155234116466558, guid: b0b229f12d930f4419335e023b544f30, type: 3}
+    - {fileID: -8817531503718188020, guid: b0b229f12d930f4419335e023b544f30, type: 3}
+    - {fileID: -1343476614322996266, guid: b0b229f12d930f4419335e023b544f30, type: 3}
+    clap: []
+    slip: []
+    inspect:
+    - {fileID: 6102149503567086161, guid: 84072c165f97e9d42a09bd5eb4258089, type: 3}
+    - {fileID: -8217652290864414186, guid: 84072c165f97e9d42a09bd5eb4258089, type: 3}
+    signal:
+    - {fileID: 1893163142048254027, guid: bedb6770e71795a4d854f674ac390aed, type: 3}
+    - {fileID: 4365681094883833595, guid: bedb6770e71795a4d854f674ac390aed, type: 3}
+    setup: []
+    bow: []
+    witness: {fileID: 0}
+    stun: {fileID: 0}
+    scale: 1
+  player:
+    id: daeyong
+    walk:
+    - {fileID: 2253819747841818060, guid: b1162084893a6f045a7a92531f7daa37, type: 3}
+    - {fileID: 4105767708199789077, guid: b1162084893a6f045a7a92531f7daa37, type: 3}
+    - {fileID: -1859235695899771317, guid: b1162084893a6f045a7a92531f7daa37, type: 3}
+    - {fileID: -2625067609566199444, guid: b1162084893a6f045a7a92531f7daa37, type: 3}
+    - {fileID: 5877981987269681097, guid: b1162084893a6f045a7a92531f7daa37, type: 3}
+    - {fileID: -1232227870468450132, guid: b1162084893a6f045a7a92531f7daa37, type: 3}
+    - {fileID: -2295683904791030645, guid: b1162084893a6f045a7a92531f7daa37, type: 3}
+    - {fileID: 458242738029843133, guid: b1162084893a6f045a7a92531f7daa37, type: 3}
+    - {fileID: 8547242159870838159, guid: b1162084893a6f045a7a92531f7daa37, type: 3}
+    - {fileID: 295412735204679926, guid: b1162084893a6f045a7a92531f7daa37, type: 3}
+    - {fileID: -2594869386184693503, guid: b1162084893a6f045a7a92531f7daa37, type: 3}
+    - {fileID: -361142570183457529, guid: b1162084893a6f045a7a92531f7daa37, type: 3}
+    run: []
+    idle:
+    - {fileID: -3211464592306195202, guid: d18e5477992476a498bd0b30efcd2f30, type: 3}
+    - {fileID: 804871345536602269, guid: d18e5477992476a498bd0b30efcd2f30, type: 3}
+    - {fileID: 2618190341997052877, guid: d18e5477992476a498bd0b30efcd2f30, type: 3}
+    - {fileID: -7757719902124843939, guid: d18e5477992476a498bd0b30efcd2f30, type: 3}
+    - {fileID: -3634973611990509775, guid: d18e5477992476a498bd0b30efcd2f30, type: 3}
+    - {fileID: 7516719181984393934, guid: d18e5477992476a498bd0b30efcd2f30, type: 3}
+    clap: []
+    slip: []
+    inspect: []
+    signal: []
+    setup:
+    - {fileID: -5051655992457134239, guid: 727d17708e220ce4e9c7e84aee8647d2, type: 3}
+    - {fileID: -5205553581973184359, guid: 727d17708e220ce4e9c7e84aee8647d2, type: 3}
+    bow: []
+    witness: {fileID: 0}
+    stun: {fileID: 0}
+    scale: 0.95
+  residents:
+  - id: aunt
+    walk:
+    - {fileID: -7206850028848356148, guid: 3b91f5bedea2a29408359a95328d6263, type: 3}
+    - {fileID: 6045316883614135405, guid: 3b91f5bedea2a29408359a95328d6263, type: 3}
+    - {fileID: -5828587996149816438, guid: 3b91f5bedea2a29408359a95328d6263, type: 3}
+    - {fileID: 119108894774400827, guid: 3b91f5bedea2a29408359a95328d6263, type: 3}
+    - {fileID: -8444181272604768126, guid: 3b91f5bedea2a29408359a95328d6263, type: 3}
+    - {fileID: -3997220937165178013, guid: 3b91f5bedea2a29408359a95328d6263, type: 3}
+    - {fileID: -2472058893868320403, guid: 3b91f5bedea2a29408359a95328d6263, type: 3}
+    - {fileID: -6155414134251228044, guid: 3b91f5bedea2a29408359a95328d6263, type: 3}
+    - {fileID: -3224807457160213212, guid: 3b91f5bedea2a29408359a95328d6263, type: 3}
+    - {fileID: 8050748365784028244, guid: 3b91f5bedea2a29408359a95328d6263, type: 3}
+    - {fileID: 7659855732605635096, guid: 3b91f5bedea2a29408359a95328d6263, type: 3}
+    - {fileID: -5777401755668387844, guid: 3b91f5bedea2a29408359a95328d6263, type: 3}
+    run: []
+    idle:
+    - {fileID: -2419998004865122510, guid: db4d52bea428ad34ca68c0ce5a82cc8f, type: 3}
+    - {fileID: -5737767276620631157, guid: db4d52bea428ad34ca68c0ce5a82cc8f, type: 3}
+    - {fileID: -4046945841506399264, guid: db4d52bea428ad34ca68c0ce5a82cc8f, type: 3}
+    - {fileID: 5655923277054188831, guid: db4d52bea428ad34ca68c0ce5a82cc8f, type: 3}
+    - {fileID: -5329480807055660502, guid: db4d52bea428ad34ca68c0ce5a82cc8f, type: 3}
+    - {fileID: -3298413549697739503, guid: db4d52bea428ad34ca68c0ce5a82cc8f, type: 3}
+    clap:
+    - {fileID: -937443024821891324, guid: be77d8cb0d4fb434caee1d3b1fc58697, type: 3}
+    - {fileID: -5887348103742337733, guid: be77d8cb0d4fb434caee1d3b1fc58697, type: 3}
+    slip:
+    - {fileID: -7569293393086647151, guid: 6d44dc6850825dd43a281923c3740b3d, type: 3}
+    - {fileID: -528258972185534729, guid: 6d44dc6850825dd43a281923c3740b3d, type: 3}
+    inspect: []
+    signal: []
+    setup: []
+    bow: []
+    witness: {fileID: 21300000, guid: 989898b526837ef468da4d1c9b478597, type: 3}
+    stun: {fileID: 21300000, guid: d64171183526b904a9c6f27d4054322a, type: 3}
+    scale: 0.9
+  - id: clerk
+    walk:
+    - {fileID: 744887988581686628, guid: 529cd8ff2301ea44483bfa8bbca21cb5, type: 3}
+    - {fileID: -3581753042152550945, guid: 529cd8ff2301ea44483bfa8bbca21cb5, type: 3}
+    - {fileID: -5258157833350248784, guid: 529cd8ff2301ea44483bfa8bbca21cb5, type: 3}
+    - {fileID: -3867052823771590210, guid: 529cd8ff2301ea44483bfa8bbca21cb5, type: 3}
+    - {fileID: 2856253194844708017, guid: 529cd8ff2301ea44483bfa8bbca21cb5, type: 3}
+    - {fileID: 869920786681595056, guid: 529cd8ff2301ea44483bfa8bbca21cb5, type: 3}
+    - {fileID: -6653085599018612849, guid: 529cd8ff2301ea44483bfa8bbca21cb5, type: 3}
+    - {fileID: -6775230771472644971, guid: 529cd8ff2301ea44483bfa8bbca21cb5, type: 3}
+    - {fileID: 5433205767967059764, guid: 529cd8ff2301ea44483bfa8bbca21cb5, type: 3}
+    - {fileID: -8314251804977649829, guid: 529cd8ff2301ea44483bfa8bbca21cb5, type: 3}
+    - {fileID: -1800433423048464343, guid: 529cd8ff2301ea44483bfa8bbca21cb5, type: 3}
+    - {fileID: 5412244615666557700, guid: 529cd8ff2301ea44483bfa8bbca21cb5, type: 3}
+    run: []
+    idle:
+    - {fileID: -4293417030020212659, guid: 2668afcb850f2bc47baa8aa1d812ba36, type: 3}
+    - {fileID: 9114609550801715738, guid: 2668afcb850f2bc47baa8aa1d812ba36, type: 3}
+    - {fileID: 1385000757663831081, guid: 2668afcb850f2bc47baa8aa1d812ba36, type: 3}
+    - {fileID: -5688508975146023812, guid: 2668afcb850f2bc47baa8aa1d812ba36, type: 3}
+    - {fileID: 6294311322763375858, guid: 2668afcb850f2bc47baa8aa1d812ba36, type: 3}
+    - {fileID: -8019905509451275936, guid: 2668afcb850f2bc47baa8aa1d812ba36, type: 3}
+    clap:
+    - {fileID: -1928832576226613823, guid: 9be17a90e5d051a4483738f1689c02a1, type: 3}
+    - {fileID: 3745478678371795116, guid: 9be17a90e5d051a4483738f1689c02a1, type: 3}
+    slip:
+    - {fileID: 7657548236522123591, guid: 3aab19103d045b44b8d88be3055aa7a9, type: 3}
+    - {fileID: 2627977937608588670, guid: 3aab19103d045b44b8d88be3055aa7a9, type: 3}
+    inspect: []
+    signal: []
+    setup: []
+    bow: []
+    witness: {fileID: 21300000, guid: 71ecc19413db14e4d9624361e1c6ca49, type: 3}
+    stun: {fileID: 21300000, guid: 722e8322af9cf254e8dc33401772ba7d, type: 3}
+    scale: 0.9
+  - id: grandpa
+    walk:
+    - {fileID: -4229798162467737891, guid: f04da773ebd8f03409686c70ee22c354, type: 3}
+    - {fileID: 3029557588932370799, guid: f04da773ebd8f03409686c70ee22c354, type: 3}
+    - {fileID: -6393959045636941113, guid: f04da773ebd8f03409686c70ee22c354, type: 3}
+    - {fileID: -5509603377964771853, guid: f04da773ebd8f03409686c70ee22c354, type: 3}
+    - {fileID: 203872475931252527, guid: f04da773ebd8f03409686c70ee22c354, type: 3}
+    - {fileID: 2689278808808972605, guid: f04da773ebd8f03409686c70ee22c354, type: 3}
+    - {fileID: -2913833644192017575, guid: f04da773ebd8f03409686c70ee22c354, type: 3}
+    - {fileID: 3884095569904415151, guid: f04da773ebd8f03409686c70ee22c354, type: 3}
+    - {fileID: 3511064425889090023, guid: f04da773ebd8f03409686c70ee22c354, type: 3}
+    - {fileID: 5795571874880188026, guid: f04da773ebd8f03409686c70ee22c354, type: 3}
+    - {fileID: -4865462498673677514, guid: f04da773ebd8f03409686c70ee22c354, type: 3}
+    - {fileID: 1514567497736066769, guid: f04da773ebd8f03409686c70ee22c354, type: 3}
+    run: []
+    idle:
+    - {fileID: -846223148597519300, guid: f72a009e351239e44a8cf6f806ab6789, type: 3}
+    - {fileID: -771689170529840175, guid: f72a009e351239e44a8cf6f806ab6789, type: 3}
+    - {fileID: -2802776422350618656, guid: f72a009e351239e44a8cf6f806ab6789, type: 3}
+    - {fileID: 5253875581671395765, guid: f72a009e351239e44a8cf6f806ab6789, type: 3}
+    - {fileID: -7877302138946578407, guid: f72a009e351239e44a8cf6f806ab6789, type: 3}
+    - {fileID: 6547177384631040432, guid: f72a009e351239e44a8cf6f806ab6789, type: 3}
+    clap:
+    - {fileID: 7373613027961363878, guid: ddf7f7b8cb3b0b34485fc32803ec1e4b, type: 3}
+    - {fileID: 8720073732369223356, guid: ddf7f7b8cb3b0b34485fc32803ec1e4b, type: 3}
+    slip:
+    - {fileID: 2717555183251926824, guid: 122dcca5cae1ffc47b086a787f9ea8e8, type: 3}
+    - {fileID: -8456812045517333735, guid: 122dcca5cae1ffc47b086a787f9ea8e8, type: 3}
+    inspect: []
+    signal: []
+    setup: []
+    bow: []
+    witness: {fileID: 21300000, guid: 22dd65e36e146fb4b838bb61e7e37b4b, type: 3}
+    stun: {fileID: 21300000, guid: c28c81bdab02ed34d9220d305ec2130d, type: 3}
+    scale: 0.9
+  - id: kid
+    walk:
+    - {fileID: 77224769439714923, guid: 3090b744853893a4ea57ee3591f9da9f, type: 3}
+    - {fileID: -7984094900656420177, guid: 3090b744853893a4ea57ee3591f9da9f, type: 3}
+    - {fileID: -3013699691299468721, guid: 3090b744853893a4ea57ee3591f9da9f, type: 3}
+    - {fileID: 1193821484818382113, guid: 3090b744853893a4ea57ee3591f9da9f, type: 3}
+    - {fileID: 5534997928118346323, guid: 3090b744853893a4ea57ee3591f9da9f, type: 3}
+    - {fileID: 1285674140404815441, guid: 3090b744853893a4ea57ee3591f9da9f, type: 3}
+    - {fileID: -1468518529517196947, guid: 3090b744853893a4ea57ee3591f9da9f, type: 3}
+    - {fileID: 7663660609899139569, guid: 3090b744853893a4ea57ee3591f9da9f, type: 3}
+    - {fileID: -9125256369808480844, guid: 3090b744853893a4ea57ee3591f9da9f, type: 3}
+    - {fileID: 2138272400557402572, guid: 3090b744853893a4ea57ee3591f9da9f, type: 3}
+    - {fileID: 2610195035600340676, guid: 3090b744853893a4ea57ee3591f9da9f, type: 3}
+    - {fileID: -7575727882657993818, guid: 3090b744853893a4ea57ee3591f9da9f, type: 3}
+    run: []
+    idle:
+    - {fileID: -3270305697957498530, guid: 74963d3e4eb41a3458e27ef7f9666f76, type: 3}
+    - {fileID: -5913070328258016677, guid: 74963d3e4eb41a3458e27ef7f9666f76, type: 3}
+    - {fileID: 2847174006602306805, guid: 74963d3e4eb41a3458e27ef7f9666f76, type: 3}
+    - {fileID: 3914993657476419654, guid: 74963d3e4eb41a3458e27ef7f9666f76, type: 3}
+    - {fileID: -4213388548033892019, guid: 74963d3e4eb41a3458e27ef7f9666f76, type: 3}
+    - {fileID: 1226241135806261132, guid: 74963d3e4eb41a3458e27ef7f9666f76, type: 3}
+    clap:
+    - {fileID: 4422710863062870583, guid: 0f4ff2eeb2dde1644a3dbe8b613de7b6, type: 3}
+    - {fileID: -8472782823605923782, guid: 0f4ff2eeb2dde1644a3dbe8b613de7b6, type: 3}
+    slip:
+    - {fileID: 7117071679059738265, guid: f0afc2d4968c4304ea935c8240780ffd, type: 3}
+    - {fileID: -6926739005622242446, guid: f0afc2d4968c4304ea935c8240780ffd, type: 3}
+    inspect: []
+    signal: []
+    setup: []
+    bow: []
+    witness: {fileID: 21300000, guid: 953e5512fd3b3ff4e96b455051c4c8ce, type: 3}
+    stun: {fileID: 21300000, guid: 2d74370d6577e0342af4221a94ec72a6, type: 3}
+    scale: 0.9
+  - id: schoolgirl
+    walk:
+    - {fileID: -3066871692880738793, guid: 69d3dfefb13d1974a9592e0d288eded4, type: 3}
+    - {fileID: 1444788240797263289, guid: 69d3dfefb13d1974a9592e0d288eded4, type: 3}
+    - {fileID: -6740102474119691966, guid: 69d3dfefb13d1974a9592e0d288eded4, type: 3}
+    - {fileID: -7410553313856682240, guid: 69d3dfefb13d1974a9592e0d288eded4, type: 3}
+    - {fileID: 902719435719270674, guid: 69d3dfefb13d1974a9592e0d288eded4, type: 3}
+    - {fileID: -6812827422687290263, guid: 69d3dfefb13d1974a9592e0d288eded4, type: 3}
+    - {fileID: -461355385757591496, guid: 69d3dfefb13d1974a9592e0d288eded4, type: 3}
+    - {fileID: -3947549797722259242, guid: 69d3dfefb13d1974a9592e0d288eded4, type: 3}
+    - {fileID: -5607036007870078097, guid: 69d3dfefb13d1974a9592e0d288eded4, type: 3}
+    - {fileID: 7258651376714031745, guid: 69d3dfefb13d1974a9592e0d288eded4, type: 3}
+    - {fileID: 2483138320442901863, guid: 69d3dfefb13d1974a9592e0d288eded4, type: 3}
+    - {fileID: -1002831028641875550, guid: 69d3dfefb13d1974a9592e0d288eded4, type: 3}
+    run: []
+    idle:
+    - {fileID: 8528567351720346643, guid: d26ed9af9c77e034d9ebedcf383f3762, type: 3}
+    - {fileID: -822669775834615208, guid: d26ed9af9c77e034d9ebedcf383f3762, type: 3}
+    - {fileID: -3721523797899243690, guid: d26ed9af9c77e034d9ebedcf383f3762, type: 3}
+    - {fileID: 4819025780769726781, guid: d26ed9af9c77e034d9ebedcf383f3762, type: 3}
+    - {fileID: -4357670423934033479, guid: d26ed9af9c77e034d9ebedcf383f3762, type: 3}
+    - {fileID: 1163409163799406288, guid: d26ed9af9c77e034d9ebedcf383f3762, type: 3}
+    clap:
+    - {fileID: 1226999420176313933, guid: 84b71cd4b6d125343a5983324a503ccc, type: 3}
+    - {fileID: -1257311467800993304, guid: 84b71cd4b6d125343a5983324a503ccc, type: 3}
+    slip:
+    - {fileID: -3424626920557476243, guid: 3b073a173d55bbf4380e46db00a47e24, type: 3}
+    - {fileID: -5769149631752029244, guid: 3b073a173d55bbf4380e46db00a47e24, type: 3}
+    inspect: []
+    signal: []
+    setup: []
+    bow: []
+    witness: {fileID: 21300000, guid: 7c9c8369e6787e04180e53eb4c0352cb, type: 3}
+    stun: {fileID: 21300000, guid: 64fef828c31c71f4d98d30d0059ff4ed, type: 3}
+    scale: 0.9
+  - id: student
+    walk:
+    - {fileID: 45801768689661548, guid: 4f10c8d93a35f3749983f3a7e3782bea, type: 3}
+    - {fileID: -2308329113105531494, guid: 4f10c8d93a35f3749983f3a7e3782bea, type: 3}
+    - {fileID: 8103410742249859837, guid: 4f10c8d93a35f3749983f3a7e3782bea, type: 3}
+    - {fileID: -4395290676468773263, guid: 4f10c8d93a35f3749983f3a7e3782bea, type: 3}
+    - {fileID: -8202640964588452358, guid: 4f10c8d93a35f3749983f3a7e3782bea, type: 3}
+    - {fileID: -5875255617167309394, guid: 4f10c8d93a35f3749983f3a7e3782bea, type: 3}
+    - {fileID: 7416316795282638766, guid: 4f10c8d93a35f3749983f3a7e3782bea, type: 3}
+    - {fileID: 4025072917291511843, guid: 4f10c8d93a35f3749983f3a7e3782bea, type: 3}
+    - {fileID: -1837523830455503885, guid: 4f10c8d93a35f3749983f3a7e3782bea, type: 3}
+    - {fileID: -4650517481623764262, guid: 4f10c8d93a35f3749983f3a7e3782bea, type: 3}
+    - {fileID: -6550469621362925730, guid: 4f10c8d93a35f3749983f3a7e3782bea, type: 3}
+    - {fileID: -2429480383437649960, guid: 4f10c8d93a35f3749983f3a7e3782bea, type: 3}
+    run: []
+    idle:
+    - {fileID: 1641818056208770649, guid: b76fd83a654fc4c4581908f50e16d298, type: 3}
+    - {fileID: -1484177385972168758, guid: b76fd83a654fc4c4581908f50e16d298, type: 3}
+    - {fileID: 8749592500085944651, guid: b76fd83a654fc4c4581908f50e16d298, type: 3}
+    - {fileID: -1828344696978108133, guid: b76fd83a654fc4c4581908f50e16d298, type: 3}
+    - {fileID: -6128185593893071964, guid: b76fd83a654fc4c4581908f50e16d298, type: 3}
+    - {fileID: 6838873213175197175, guid: b76fd83a654fc4c4581908f50e16d298, type: 3}
+    clap:
+    - {fileID: 5660144953413923228, guid: 81c8cab784ce4b94ca9badb8a7cdb5d8, type: 3}
+    - {fileID: 8776981069384313717, guid: 81c8cab784ce4b94ca9badb8a7cdb5d8, type: 3}
+    slip:
+    - {fileID: 4994521306170089384, guid: de9c19a3a2bc8b64f842ce3c794e6e11, type: 3}
+    - {fileID: -5872641784366793806, guid: de9c19a3a2bc8b64f842ce3c794e6e11, type: 3}
+    inspect: []
+    signal: []
+    setup: []
+    bow: []
+    witness: {fileID: 21300000, guid: 163a5e7baad6e874f8c2afc2beefa035, type: 3}
+    stun: {fileID: 21300000, guid: 509a0712b465eae41b4098985c0f8ee7, type: 3}
+    scale: 0.9
+  - id: youth
+    walk:
+    - {fileID: 4331866772083424984, guid: e102ff0544e46314c858496e205350dc, type: 3}
+    - {fileID: 8329994245549690214, guid: e102ff0544e46314c858496e205350dc, type: 3}
+    - {fileID: -1094541902598974303, guid: e102ff0544e46314c858496e205350dc, type: 3}
+    - {fileID: 6257988707637390961, guid: e102ff0544e46314c858496e205350dc, type: 3}
+    - {fileID: -540298298422623118, guid: e102ff0544e46314c858496e205350dc, type: 3}
+    - {fileID: 7670005238842805917, guid: e102ff0544e46314c858496e205350dc, type: 3}
+    - {fileID: 8682230579414738123, guid: e102ff0544e46314c858496e205350dc, type: 3}
+    - {fileID: 2628680791305331663, guid: e102ff0544e46314c858496e205350dc, type: 3}
+    - {fileID: -9047053765300925268, guid: e102ff0544e46314c858496e205350dc, type: 3}
+    - {fileID: -2494506316058821654, guid: e102ff0544e46314c858496e205350dc, type: 3}
+    - {fileID: -3543376709412585623, guid: e102ff0544e46314c858496e205350dc, type: 3}
+    - {fileID: -402066281746308355, guid: e102ff0544e46314c858496e205350dc, type: 3}
+    run: []
+    idle:
+    - {fileID: 2992101301918008221, guid: d68eaf79194c0c449b828dd5b6b15010, type: 3}
+    - {fileID: -2070380743672883876, guid: d68eaf79194c0c449b828dd5b6b15010, type: 3}
+    - {fileID: 7508161967686186472, guid: d68eaf79194c0c449b828dd5b6b15010, type: 3}
+    - {fileID: -5597275111124033845, guid: d68eaf79194c0c449b828dd5b6b15010, type: 3}
+    - {fileID: -5717738675990282361, guid: d68eaf79194c0c449b828dd5b6b15010, type: 3}
+    - {fileID: -4698477590748471795, guid: d68eaf79194c0c449b828dd5b6b15010, type: 3}
+    clap:
+    - {fileID: 6351750523198365015, guid: f583ce8a2d1a9b845868a70be0a59791, type: 3}
+    - {fileID: 2753111424805020753, guid: f583ce8a2d1a9b845868a70be0a59791, type: 3}
+    slip:
+    - {fileID: -7907446050662620329, guid: 169e3141cff07724d993e72527397cf4, type: 3}
+    - {fileID: -6171716925013937814, guid: 169e3141cff07724d993e72527397cf4, type: 3}
+    inspect: []
+    signal: []
+    setup: []
+    bow: []
+    witness: {fileID: 21300000, guid: d68bd508b79fdbb42aeceb157b3534a9, type: 3}
+    stun: {fileID: 21300000, guid: 7efe589964eed214b8b6524a99986760, type: 3}
+    scale: 0.9
+  evidence:
+  - {fileID: -6304359573814722265, guid: 631554481f895634aa2b97f8ce18411c, type: 3}
+  - {fileID: -1384716745947591458, guid: 631554481f895634aa2b97f8ce18411c, type: 3}
+  - {fileID: -2606572773653371489, guid: 8c4b44b760a1b874cbb665d301b5e54c, type: 3}
+  - {fileID: 755283336933776649, guid: 8c4b44b760a1b874cbb665d301b5e54c, type: 3}
+  - {fileID: 518420745816602742, guid: 5069fa5d453ff5949b64e4378e5cb739, type: 3}
+  - {fileID: 8533355381573104544, guid: 5069fa5d453ff5949b64e4378e5cb739, type: 3}
+  - {fileID: -7077374450599018821, guid: 52264cfb278c0dd459d2b8c5a5accfd4, type: 3}
+  - {fileID: -958385504350510217, guid: 52264cfb278c0dd459d2b8c5a5accfd4, type: 3}
+  font: {fileID: 12800000, guid: 4ab5f6a72edca1b459d54b69f93353e0, type: 3}

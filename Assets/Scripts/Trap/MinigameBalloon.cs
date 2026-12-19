@@ -16,6 +16,7 @@ public class MinigameBalloon : MiniGame
 
     [SerializeField] GameObject Panel;
 
+    private int startFrame;
     private bool isPlaying = false;
     private bool hasStartedCharging = false;
 
@@ -29,7 +30,7 @@ public class MinigameBalloon : MiniGame
 
     void Update()
     {
-        if (!isPlaying) return;
+        if (!isPlaying || Time.frameCount == startFrame) return;
 
         Slider_Balloon.value += autoSpeed * Time.deltaTime;
 
@@ -78,6 +79,7 @@ public class MinigameBalloon : MiniGame
         Slider_Balloon.value = Slider_Balloon.minValue;
         Slider_Hand.value = Slider_Hand.minValue;
         hasStartedCharging = false;
+        startFrame = Time.frameCount;
         isPlaying = true;
 
         Panel.SetActive(true);

@@ -444,6 +444,15 @@ namespace MakingJam.NPC
                 }
                 var cam = Camera.main;
                 if (!cam) return;
+                // 구출 패널 위에 월드 말풍선, 야간 마스크, 이전 사고 알림을 겹쳐 그리지 않는다.
+                if (solving.HasValue && solving != NpcQuest.Banana)
+                {
+                    string guide = solving == NpcQuest.Cat ? "고양이 구출 · Space를 14번 연타하세요" :
+                        solving == NpcQuest.Ladder ? "사다리 구출 · 왼쪽부터 방향키를 순서대로 누르세요" :
+                        "풍선 구출 · Space를 누르고 손이 풍선에 닿으면 떼세요";
+                    Label(260, 48, 440, guide, Gold);
+                    return;
+                }
                 DrawActors(cam);
                 DrawAction(cam);
                 DrawMap();

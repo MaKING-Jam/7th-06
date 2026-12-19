@@ -33,6 +33,9 @@ public class TrapController : MonoBehaviour
 
     private void Update()
     {
+        // NpcTeamBridge owns incident and evidence timers while connected.
+        if (TryCatchResident != null) return;
+
         if(currentState == state.Caught)
         {
             time += Time.deltaTime;

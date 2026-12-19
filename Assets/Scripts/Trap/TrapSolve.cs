@@ -1,48 +1,44 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 public class TrapSolve : MonoBehaviour
 {
     [SerializeField] TrapController trap;
-
     [SerializeField] GameObject miniGame;
 
     public System.Func<bool> CanStart;
     public System.Action<string> Finished;
-    private bool isPlayingGame;
+    private MiniGame activeGame;
+
     public void Cancel()
     {
-        if (!isPlayingGame) return;
-        isPlayingGame = false;
-        var cat = miniGame.GetComponent<MiniGame>();
-        if (cat == null) return;
-        cat.Finished -= OnFinished;
-        cat.Cancel();
+        if (!activeGame) return;
+        var game = activeGame;
+        activeGame = null;
+        game.Finished -= OnFinished;
+        game.Cancel();
     }
 
     void OnFinished(string result)
     {
         Cancel();
+        if (trap.currentState == TrapController.state.Caught) trap.CompleteState();
         Finished?.Invoke(result);
-
-        trap.CompleteState();
     }
 
     private void Update()
     {
-        if (trap.currentState != TrapController.state.Caught) return;
-        if (!trap.isInteractable) return;
-        if (isPlayingGame) return;
+        if (trap.currentState != TrapController.state.Caught || !trap.isInteractable) return;
+        if (Input.GetKeyDown(KeyCode.Space)) TryStartGame();
+    }
 
-        if (Input.GetKeyDown(KeyCode.Space))
-        {
-            if (CanStart != null && !CanStart()) return;
-            var cat = miniGame.GetComponent<MinigameCat>();
-            if (cat) cat.Finished += OnFinished;
-            miniGame.GetComponent<MiniGame>().StartGame();
+    private void TryStartGame()
+    {
+        // CanStart freezes the NPC simulation, so validate the game first.
+        if (activeGame || !miniGame || !miniGame.TryGetComponent<MiniGame>(out var game)) return;
+        if (CanStart != null && !CanStart()) return;
 
-            isPlayingGame = true;
-        }
+        activeGame = game;
+        game.Finished += OnFinished;
+        game.StartGame();
     }
 }

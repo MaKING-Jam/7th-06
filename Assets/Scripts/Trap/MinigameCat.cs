@@ -1,100 +1,70 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
 public class MinigameCat : MiniGame
 {
-    [SerializeField] float down_speed;
-
-    [SerializeField] float up_speed;
-
-    [SerializeField] float time_limit;
-
+    [SerializeField] float time_limit = 4f;
     [SerializeField] GameObject Slider;
 
     [SerializeField] Slider Timer;
 
-    private float gauge;
-    private float gauge_max = 1f;
-
+    const int Target = 14;
+    const int Partial = 9;
+    const float PerfectSeconds = 2.6f;
+    private Slider progress;
+    private int presses;
+    private int startFrame;
     private float remainingTime;
+    private bool isGameActive;
 
     public override void Cancel()
     {
         isGameActive = false;
         Slider.SetActive(false);
     }
-    private bool isGameActive;
 
     private void Start()
     {
-        Slider.SetActive(false);
+        if (!isGameActive) Slider.SetActive(false);
     }
-
 
     private void Update()
     {
-        if (!isGameActive) return;
+        if (!isGameActive || Time.frameCount == startFrame) return;
 
         remainingTime -= Time.deltaTime;
         if (remainingTime <= 0f)
         {
-            remainingTime = 0f;
             EndGame();
             return;
         }
 
-        gauge -= down_speed * Time.deltaTime / 100f;
-        if (gauge < 0f) gauge = 0f;
-
-        if (Input.GetKeyDown(KeyCode.Space))
-        {
-            gauge += up_speed / 100f;
-
-            if (gauge >= gauge_max)
-            {
-                gauge = gauge_max;
-                EndGame();
-            }
-        }
-
-        Slider.GetComponentInChildren<Slider>().value = gauge;
+        if (!Input.GetKeyDown(KeyCode.Space)) return;
+        presses++;
+        progress.normalizedValue = (float)presses / Target;
+        if (presses >= Target) EndGame();
 
         Timer.value = remainingTime / time_limit;
     }
 
     public override void StartGame()
     {
-        gauge = 0f;
-
+        presses = 0;
         remainingTime = time_limit;
-
+        startFrame = Time.frameCount;
         isGameActive = true;
-
         Slider.SetActive(true);
+        progress = Slider.GetComponentInChildren<Slider>(true);
+        progress.normalizedValue = 0f;
     }
 
     public void EndGame()
     {
-        isGameActive = false;
-
-        if (time_limit - remainingTime <= 2.6f )
-        {
-            Debug.Log("Perfect Rescue!");
-            Finish("Perfect");
-        }
-        else if (gauge < gauge_max)
-        {
-            Debug.Log("Good");
-            Finish("Good");
-        }
-        else
-        {
-            Debug.Log("Miss");
-            Finish("Miss");
-        }
-
-        Slider.SetActive(false);
+        if (!isGameActive) return;
+        Cancel();
+        float elapsed = time_limit - remainingTime;
+        bool perfect = presses >= Target &&
+            (elapsed <= PerfectSeconds || Mathf.Approximately(elapsed, PerfectSeconds));
+        Finish(perfect ? "Perfect" : presses >= Partial ? "Good" : "Miss");
     }
 }

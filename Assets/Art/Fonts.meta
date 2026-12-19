@@ -1,5 +1,9 @@
 fileFormatVersion: 2
+<<<<<<<< Updated upstream:Assets/Art/Characters.meta
+guid: b297a480812565045a59f674d8ffbc1d
+========
 guid: 2610208ac0a18ad4f827c3849eae54e4
+>>>>>>>> Stashed changes:Assets/Art/Fonts.meta
 folderAsset: yes
 DefaultImporter:
   externalObjects: {}

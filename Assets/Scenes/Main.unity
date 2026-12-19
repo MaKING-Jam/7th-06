@@ -667,7 +667,7 @@ GameObject:
   - component: {fileID: 359289478}
   - component: {fileID: 359289477}
   m_Layer: 0
-  m_Name: NPC Test
+  m_Name: NPC
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

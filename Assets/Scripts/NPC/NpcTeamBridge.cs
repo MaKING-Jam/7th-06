@@ -66,6 +66,7 @@ namespace MakingJam.NPC
                 game = panel.game;
                 megaphone = panel.megaphone;
                 clap = panel.clap;
+                clap.npc = this;
             }
             if (!game) game = FindFirstObjectByType<GameManager>();
             if (!megaphone) megaphone = FindFirstObjectByType<Megaphone>();

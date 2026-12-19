@@ -2,11 +2,13 @@ using MakingJam.NPC;
 using System.Collections;
 using System.Collections.Generic;
 using System.Numerics;
+using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 public static class PlayerInfo
 {
-    public static int score;
+    public static float score;
 }
 
 public class ClapScore : MonoBehaviour
@@ -28,37 +30,48 @@ public class ClapScore : MonoBehaviour
 
     [SerializeField] TrapSolve[] traps;
 
-    private int trap_id;
+    [SerializeField] Slider Timer;
+
+    [SerializeField] TextMeshProUGUI count_text;
+
+    [SerializeField] TextMeshProUGUI score_text;
+
+    [SerializeField] Slider score_slider;
 
     private bool isClapping = false;
 
     private float performanceScore;
 
-    private int audience = 10;
-
     private int claps;
 
-    private float time;
+    private float remainingTime;
+    private float timeLimit = 2f;
 
-    private int[] repeatCount;
+    public NpcTeamBridge npc;
 
 
     private void Start()
     {
         PlayerInfo.score = 0;
 
-        repeatCount = new int[traps.Length];
-
         performanceScore = 1;
+
+        UpdateUI();
     }
 
     private void Update()
     {
         if (!isClapping) return;
 
+        remainingTime -= Time.deltaTime;
+
+        Timer.value = remainingTime / timeLimit;
+
         if (Input.GetKeyDown(KeyCode.Space))
         {
             claps++;
+
+            count_text.text = claps.ToString();
         }
     }
 
@@ -69,29 +82,31 @@ public class ClapScore : MonoBehaviour
         SetPerformanceScore(id, result);
 
         claps = 0;
-        time = 0f;
+
+        count_text.text = "0";
+
+        remainingTime = timeLimit;
     }
 
     public void EndClap()
     {
         isClapping = false;
-
-        time = 0f;
     }
 
     public void CalculateScore(int audience, float factor)
     {
         float score = audience * BASE_APPLAUSE * performanceScore + clapBonusPoint * claps * factor;
 
+        Debug.Log(audience + " " + performanceScore + " " + claps + " " + factor);
         Debug.Log("Score: " + score);
+
+        PlayerInfo.score += score;
+
+        UpdateUI();
     }
 
     public void SetPerformanceScore(int id, string result)
     {
-        repeatCount[id]++;
-
-        trap_id = id;
-
         if(result == "Perfect")
         {
             performanceScore = performance[0];
@@ -107,5 +122,12 @@ public class ClapScore : MonoBehaviour
 
         Debug.Log(result);
 
+    }
+
+    public void UpdateUI()
+    {
+        score_text.text = ((int)PlayerInfo.score).ToString() + " / 1000";
+
+        score_slider.value = PlayerInfo.score / 1000;
     }
 }

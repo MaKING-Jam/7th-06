@@ -9,6 +9,11 @@ namespace MakingJam.Player
         static readonly Color Navy = new Color32(26, 42, 78, 255);
         static readonly Color Red = new Color32(209, 55, 48, 255);
         static readonly Color Gray = new Color32(212, 206, 192, 255);
+        static readonly Color Success = new Color32(32, 128, 78, 255);
+        static readonly string[] SuccessMessages = {
+            "좋아요!", "다섯 단계 완료!", "바나나 설치 성공!", "짝짝짝! 좋아요!",
+            "증거 정리 완료!", "네 방향 이동 성공!", "주민 호출 성공!", "준비 완료!"
+        };
         static Sprite arrowSprite;
         static readonly string[] Titles = {
             "나대용이 (자작)영웅이 되도록 도와주세요!",
@@ -73,7 +78,7 @@ namespace MakingJam.Player
             Box(guide, new Rect(0, 0, 1280, 720), Paper);
             Label(guide, GuideKeywords(Titles[sheet - 1]), new Rect(145, 13, 990, 56), 35, Ink, true);
             Label(guide, "ESC  닫기", new Rect(1110, 20, 150, 38), 19, Navy);
-            if (number > 1) Label(guide, "왼쪽 방향키  이전 페이지", new Rect(34, 662, 260, 40), 17, Navy);
+            if (number > 1) Label(guide, "Backspace  이전 페이지", new Rect(34, 662, 260, 40), 17, Navy);
             for (int i = 1; i <= 8; i++)
                 Box(guide, new Rect(20, 250 + i * 25, 13, 13), i == sheet ? Red : Gray, true);
 
@@ -81,7 +86,7 @@ namespace MakingJam.Player
             {
                 case 1:
                     Panel("Goal", null, 430, "박수 1,000번",
-                        "매 라운드 박수 1,000번이 목표예요.\n몰래 사고를 연출하고 직접 구출해요.\n관객이 많을수록 박수도 커져요.\n<color=#ffd23f>정의로에게 세 번 들키면 끝!</color>\n세 라운드 동안 조심하세요.",
+                        "매 라운드 3분 안에 박수 1,000번!\n몰래 사고를 연출하고 직접 구출해요.\n관객이 많을수록 박수도 커져요.\n<color=#ffd23f>정의로에게 세 번 들키면 끝!</color>\n세 라운드 동안 조심하세요.",
                         "SPACE", "다음");
                     break;
                 case 2: BuildFlow(); break;
@@ -91,9 +96,9 @@ namespace MakingJam.Player
                         "E", "꾹 눌러 바나나 설치하기");
                     break;
                 case 4:
-                    Panel("Solo", "Crowd", 550, "박수 최대 2배!",
-                        "사고 현장에서 Space를 눌러\n구출 미니게임을 시작해요.\n정의로가 가까울수록 보상이 커져요.\n<color=#ffd23f>단, 먼저 구하면 박수도 그의 몫!</color>\n구출 직후엔 Space를 연타해요.",
-                        "SPACE", "5번 연타해 박수 받기");
+                    Panel("Solo", "Crowd", 550, "정의로 근처에선 최대 2배!",
+                        "주민 곁에서 Space로 구출을 시작해요.\n정의로가 먼저 구하면 박수도 그의 몫!\n<color=#ffd23f>바나나는 노란 칸에서 Space!</color>\n바로 점수가 정해져요.\n다른 구출 후엔 2초간 Space를 연타해요.\n10번 누르면 박수 보너스가 최대 50%!",
+                        "SPACE", "연습으로 5번 연타하기");
                     break;
                 case 5:
                     Panel("Evidence", "Clean", 334, "증거 옆에서 꾹!",
@@ -102,12 +107,12 @@ namespace MakingJam.Player
                     break;
                 case 6:
                     Panel("Caught", null, 329, "세 번 들키면 끝!",
-                        "연출하는 모습을 보면 주민이 의심해요.\n의심이 가득 차면 주민이\n경찰관 정의로에게 신고해요.\n<color=#ffd23f>라운드가 바뀌어도 들킴은 누적!</color>\n주민이 다가오면 시야 밖으로 피해요.",
-                        "WASD", "네 키를 하나씩 모두 누르세요");
+                        "사고를 꾸미거나 증거를 치울 때\n주민이 보면 의심이 쌓여요.\n20%부터 멈춰서 나대용을 지켜봐요.\n<color=#ffd23f>시야 밖으로 피하세요!</color>\n10% 이하가 되면 다시 걸어요.\n가득 차면 정의로에게 신고해요.",
+                        "WASD", "네 방향을 한 번씩 누르세요");
                     break;
                 case 7:
                     Panel("Quiet", "Call", 371, "이번엔 다른 사고!",
-                        "같은 장치로 연달아 구출하면\n박수는 줄고 의심은 빨리 쌓여요.\nQ로 주민을 노란 원 안에 모으세요.\n<color=#ffd23f>주민마다 의심이 조금씩 올라요!</color>\n확성기만으로는 신고하지 않아요.",
+                        "같은 장치로 연달아 구출하면\n박수는 줄고 의심은 빨리 쌓여요.\nQ로 주변 주민을 사고 현장에 불러요.\n사고가 없으면 내게 모여요.\n<color=#ffd23f>주민과 근처 정의로의 의심도 올라요!</color>\n주민은 확성기만으로 신고하진 않아요.",
                         "Q", "확성기 써 보기");
                     break;
                 case 8: BuildRounds(); break;
@@ -166,7 +171,7 @@ namespace MakingJam.Player
             copy.resizeTextForBestFit = true;
             copy.resizeTextMinSize = 16;
             copy.resizeTextMaxSize = 21;
-            feedback = Label(guide, "", new Rect(870, 381, 382, 47), 25, new Color32(32, 128, 78, 255));
+            feedback = Label(guide, "", new Rect(870, 381, 382, 47), 25, Success);
             inputFrame = Box(guide, new Rect(870, 428, 382, 219), Navy, true);
             Box(guide, new Rect(873, 431, 376, 213), Color.white, true);
             // 진행 바나 연타 표시가 없는 장은 세 줄만 상자 중심에 맞춘다.
@@ -271,8 +276,8 @@ namespace MakingJam.Player
             Band(1014, 220, "다시 몰래", Navy);
             string[] art = { "Placed", "Slip", "Rescue", "Crowd", "Evidence" };
             string[] names = { "연출하기", "기다리기", "구출하기", "박수 받기", "증거 치우기" };
-            string[] hints = { "시선이 없을 때 연출", "주민이 다가올 때까지", "현장으로 달려가요", "구출하자마자 바로!", "증거 옆으로 이동" };
-            string[] controls = { "E 또는 Space 꾹", "멀리서 대기", "Space", "Space 연타", "Space 꾹" };
+            string[] hints = { "시선이 없을 때 연출", "주민이 다가올 때까지", "현장으로 달려가요", "바나나는 바로 정산", "증거 옆으로 이동" };
+            string[] controls = { "E 또는 Space 꾹", "멀리서 대기", "Space", "그 외엔 Space 연타", "Space 꾹" };
             for (int i = 0; i < 5; i++)
             {
                 int x = 70 + 236 * i;
@@ -321,8 +326,10 @@ namespace MakingJam.Player
                 Label(guide, GuideKeywords(hints[i]), new Rect(x, 383, 374, 86), 23, Ink);
             }
             Box(guide, new Rect(68, 496, 1158, 72), Yellow, true);
-            Label(guide, "정식 목표  라운드당 3분 · 박수 1,000번     /     현재 연습용 라운드는 60초예요.",
-                new Rect(68, 496, 1158, 72), 23, Navy);
+            Label(guide, "매 라운드 3분 안에 박수 1,000번을 모으세요!",
+                new Rect(68, 498, 1158, 34), 24, Navy, true);
+            Label(guide, "새 라운드에는 장치와 확성기를 바로 쓸 수 있어요. 의심과 들킴 횟수는 그대로 이어져요.",
+                new Rect(68, 532, 1158, 32), 20, Navy);
             Footer("시작 화면으로");
         }
 
@@ -345,10 +352,12 @@ namespace MakingJam.Player
         void UpdateGuide(float dt)
         {
             if (Input.GetKeyDown(KeyCode.Escape)) { CloseGuide(); return; }
-            if (sheet > 1 && Input.GetKeyDown(KeyCode.LeftArrow)) { ShowSheet(sheet - 1); return; }
+            if (sheet > 1 && Input.GetKeyDown(KeyCode.Backspace)) { ShowSheet(sheet - 1); return; }
             if (advanceAt > 0)
             {
-                if (Time.unscaledTime >= advanceAt) ShowSheet(sheet + 1);
+                if (Time.unscaledTime < advanceAt) return;
+                if (sheet == Titles.Length) CloseGuide();
+                else ShowSheet(sheet + 1);
                 return;
             }
             // 마우스 클릭은 키 입력이 아니므로 오입력 표시에서 제외한다.
@@ -360,8 +369,10 @@ namespace MakingJam.Player
             bool space = Input.GetKeyDown(KeyCode.Space);
             switch (sheet)
             {
-                case 1: if (space) ShowSheet(2); return;
-                case 8: if (space) CloseGuide(); return;
+                case 1:
+                case 8:
+                    if (space) progress = 1;
+                    break;
                 case 2:
                 case 3:
                 case 5:
@@ -401,9 +412,14 @@ namespace MakingJam.Player
             inputFrame.color = Navy;
             if (after) after.alpha = 1;
             if (sheet != 6) ShowKey(0, true);
-            if (sheet == 2) FooterPrompt("다섯 단계 완료!");
-            if (sheet != 2) feedback.text = "좋아요!";
-            advanceAt = Time.unscaledTime + (sheet == 2 ? .45f : 1.05f);
+            string message = SuccessMessages[sheet - 1];
+            if (sheet == 2 || sheet == 8)
+            {
+                FooterPrompt(message);
+                instruction.color = Success;
+            }
+            else feedback.text = message;
+            advanceAt = Time.unscaledTime + (sheet == 1 || sheet == 8 ? .55f : sheet == 2 ? .75f : 1.05f);
         }
     }
 }

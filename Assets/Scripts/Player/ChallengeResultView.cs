@@ -117,14 +117,25 @@ namespace MakingJam.Player
             S.Label(badge, "NEW RECORD!", Mathf.RoundToInt(16 * pop), C.Cream, TextAnchor.MiddleCenter, true, true);
         }
 
+        static bool IconButton(Rect rect, Texture2D icon, Color face)
+        {
+            bool hover = rect.Contains(Event.current.mousePosition);
+            bool pressed = hover && Input.GetMouseButton(0);
+            var faceRect = rect;
+            if (hover && !pressed) faceRect.y -= 2;
+            S.Key(faceRect, "", hover ? C.Mint : face, pressed);
+            if (S.Repaint) S.Picture(icon, faceRect.center + Vector2.up * (pressed ? 1 : -3), 30);
+            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+        }
+
         void DrawButtons()
         {
             float y = Card.yMax + 18;
             var save = new Rect(S.Width / 2 - 148, y, 150, 56);
             if (TextButton(save, "이미지 저장", C.Gold) && !capturing) StartCoroutine(SaveImage());
-            if (PlayerSandbox.EndButton(new Rect(save.xMax + 14, y - 2, 58, 60), T.Restart, C.Gold))
+            if (IconButton(new Rect(save.xMax + 14, y - 2, 58, 60), T.Restart, C.Gold))
                 sandbox.RetryGame();
-            if (PlayerSandbox.EndButton(new Rect(save.xMax + 86, y - 2, 58, 60), T.Home, C.Cream))
+            if (IconButton(new Rect(save.xMax + 86, y - 2, 58, 60), T.Home, C.Cream))
                 sandbox.ReturnToTitle();
 
             if (Time.unscaledTime >= noticeUntil || string.IsNullOrEmpty(notice)) return;

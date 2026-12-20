@@ -1,4 +1,5 @@
 using System;
+using MakingJam.NPC;
 using MakingJam.Player;
 using UnityEngine;
 
@@ -15,6 +16,9 @@ namespace MakingJam.Core
         [SerializeField, Min(1)] float morningSeconds = 180;
         [SerializeField, Min(1)] float afternoonSeconds = 180;
         [SerializeField, Min(1)] float nightSeconds = 180;
+
+        [SerializeField] EndingScene ending;
+        public EndingScene Ending => ending;
 
         public GameState State { get; private set; }
         public Round CurrentRound { get; private set; }
@@ -33,6 +37,8 @@ namespace MakingJam.Core
 
         Vector2 spawn;
         RoundCutscene cutscene;
+
+        public NpcTeamBridge npc;
 
         void Awake()
         {
@@ -129,6 +135,17 @@ namespace MakingJam.Core
             RemainingSeconds = 0;
             player.SetGameLocked(true);
             GameEnded?.Invoke();
+
+            // 챌린지 모드는 S/A/B 엔딩 대신 전용 결과 화면(ChallengeResultView)을 쓴다.
+            if (Mode == GameMode.Normal && ending) ending.ShowEnding(GetGrade(), npc ? npc.Strikes : 0);
         }
+
+        // 엔딩 패널 번호: 0~2 S·A·B급, 3 라운드 실패(평범한 시민), 4~6 아침·낮·밤에 세 번 들켜 검거
+        public int GetGrade() => Outcome switch
+        {
+            GameOutcome.Caught => 4 + (int)CurrentRound,
+            GameOutcome.Cleared => Rank == EndingRank.S ? 0 : Rank == EndingRank.A ? 1 : 2,
+            _ => 3,
+        };
     }
 }

@@ -70,6 +70,7 @@ namespace MakingJam.NPC
             if (panel && panel.player == player)
             {
                 game = panel.game;
+                game.npc = this;
                 megaphone = panel.megaphone;
                 clap = panel.clap;
             }

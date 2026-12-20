@@ -58,7 +58,7 @@ namespace MakingJam.NPC
     // WebGL에는 OS 글꼴이 없으므로 프로젝트에 포함한 한글 글꼴을 먼저 쓴다.
     public static class GameFont
     {
-        static Font fallback;
+        static Font fallback, title;
 
         public static Font Get()
         {
@@ -68,6 +68,13 @@ namespace MakingJam.NPC
                 fallback = Font.CreateDynamicFontFromOSFont(
                     new[] { "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR" }, 16);
             return fallback;
+        }
+
+        // 라운드 카드·판 제목·판정 도장 같은 큰 제목용 글꼴 (KBO 다이아고딕 Bold). 없으면 본문 글꼴.
+        public static Font Title()
+        {
+            if (!title) title = Resources.Load<Font>("Fonts/KBODiaGothic-Bold");
+            return title ? title : Get();
         }
     }
 }

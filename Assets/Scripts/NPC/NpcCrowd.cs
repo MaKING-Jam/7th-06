@@ -18,23 +18,30 @@ namespace MakingJam.NPC
             ? Vector2.Distance(point, officer.transform.position) : float.PositiveInfinity;
 
         NpcAgent[] regulars;
-        NpcAgent[] shopGuests;
+        readonly List<NpcAgent> shopGuests = new List<NpcAgent>();
+        readonly List<NpcAgent> departing = new List<NpcAgent>();
+        NpcAgent guestPrefab;
+        Action<NpcAgent, int> configureGuest;
         int permanentCount;
         float guestsLeaveAt;
         NpcIncident guestIncident;
 
         internal void CreateShopGuests(NpcAgent prefab, Action<NpcAgent, int> configure = null)
         {
-            shopGuests = new NpcAgent[6];
-            for (int i = 0; i < shopGuests.Length; i++)
-            {
-                var guest = Instantiate(prefab, Door(1, i), Quaternion.identity);
-                guest.name = "Shop guest " + (i + 1);
-                guest.Configure(i, false);
-                configure?.Invoke(guest, i);
-                guest.gameObject.SetActive(false);
-                shopGuests[i] = guest;
-            }
+            guestPrefab = prefab;
+            configureGuest = configure;
+            for (int i = 0; i < 6; i++) AddGuest(i);
+        }
+
+        NpcAgent AddGuest(int i)
+        {
+            var guest = Instantiate(guestPrefab, Door(1, i), Quaternion.identity);
+            guest.name = "Shop guest " + (shopGuests.Count + 1);
+            guest.Configure(i, false);
+            configureGuest?.Invoke(guest, i);
+            guest.gameObject.SetActive(false);
+            shopGuests.Add(guest);
+            return guest;
         }
 
         // 0 공원, 1 상가 거리, 2 공사장·학교 앞
@@ -54,7 +61,7 @@ namespace MakingJam.NPC
 
         void InviteGuests(NpcIncident incident)
         {
-            if (shopGuests == null || permanentCount != 0) return;
+            if (!guestPrefab || permanentCount != 0) return;
             int zone = Zone(incident.Position.x);
             int count = GuestCount[zone];
             guestIncident = incident;
@@ -63,10 +70,12 @@ namespace MakingJam.NPC
             Array.Resize(ref residents, permanentCount + count);
             for (int i = 0; i < count; i++)
             {
-                var guest = shopGuests[i];
+                // 돌아가는 중인 주민은 재배치하지 않는다.
+                var guest = shopGuests.Find(actor => !actor.gameObject.activeSelf) ?? AddGuest(i);
                 Vector2 door = Door(zone, i);
                 guest.transform.position = door;
                 guest.SetRoute(door);
+                guest.Brain.EnterFrom(door, i * .09f);
                 guest.StopApplause();
                 guest.gameObject.SetActive(true);
                 residents[permanentCount + i] = guest;
@@ -74,17 +83,46 @@ namespace MakingJam.NPC
             }
         }
 
-        void DismissGuests()
+        void DismissGuests(bool walkOut = false)
         {
             guestsLeaveAt = 0;
             guestIncident = null;
+            if (!walkOut)
+            {
+                foreach (var guest in departing) guest.gameObject.SetActive(false);
+                departing.Clear();
+            }
             if (permanentCount == 0) return;
-            foreach (var guest in shopGuests) guest.gameObject.SetActive(false);
+            for (int i = permanentCount; i < residents.Length; i++)
+            {
+                var guest = residents[i];
+                listeners.Remove(guest);
+                if (walkOut && !guest.Brain.WaitingToEnter)
+                {
+                    guest.StopApplause();
+                    guest.Brain.LeaveThroughDoor();
+                    departing.Add(guest);
+                }
+                else guest.gameObject.SetActive(false);
+            }
             Array.Resize(ref residents, permanentCount);
             permanentCount = 0;
         }
 
-        bool IsGuest(NpcAgent actor) => permanentCount != 0 && Array.IndexOf(shopGuests, actor) >= 0;
+        // 관객 집계와 사고 판정에서 빠진 뒤에도 출입구에 도착할 때까지 걷는다.
+        void StepDepartures(float dt)
+        {
+            for (int i = departing.Count - 1; i >= 0; i--)
+            {
+                var guest = departing[i];
+                guest.Step(dt, null, 0, Vector2.zero, canSee: false);
+                if (guest.Brain.ExitAlpha > 0) continue;
+                guest.gameObject.SetActive(false);
+                departing.RemoveAt(i);
+            }
+        }
+
+        bool IsGuest(NpcAgent actor) => permanentCount != 0 && shopGuests.Contains(actor);
 
         public void SetAfternoonExtras(params NpcAgent[] extras)
         {
@@ -112,8 +150,8 @@ namespace MakingJam.NPC
                     }
                     else if (!extra.gameObject.activeSelf)
                     {
-                        extra.transform.position = Door(i % 3, i / 3);
-                        extra.Brain?.SyncPosition(extra.transform.position);
+                        extra.Brain.EnterFrom(Door(i % 3, i / 3), i * .13f);
+                        extra.transform.position = extra.Brain.Position;
                     }
                     extra.gameObject.SetActive(enabled);
                     if (enabled) active.Add(extra);
@@ -122,29 +160,37 @@ namespace MakingJam.NPC
             UpdateCount();
         }
 
-        public void ResetRound()
+        public void ResetRound(bool keepSuspicion = false)
         {
+            StopHorn();
             ClearIncidents();
             ResetQuestHistory();
             SetInstalling(false);
             ClearBanana();
             Frozen = false;
+            Rescuing = null;
             SetAfternoon(false);
-            if (officer) officer.Brain?.ResetObservation();
+            if (officer) officer.Brain?.ResetObservation(keepSuspicion);
             foreach (var actor in residents)
-                if (actor) { actor.Brain?.ResetObservation(); actor.StopApplause(); actor.Witnessed = null; }
+            {
+                if (!actor) continue;
+                actor.Brain?.ResetObservation(keepSuspicion);
+                actor.StopApplause();
+                if (actor.Brain == null || !actor.Brain.IsWitness) actor.Witnessed = null;
+            }
         }
 
         static bool Active(NpcAgent actor) =>
-            actor && actor.isActiveAndEnabled && !actor.IsOfficer && actor.Brain != null;
+            actor && actor.isActiveAndEnabled && !actor.IsOfficer && actor.Brain != null && !actor.Brain.WaitingToEnter;
 
         static bool Watching(NpcAgent actor, NpcIncident incident) =>
-            Active(actor) && (actor.Brain.State == NpcState.Audience || actor.Brain.State == NpcState.Gathering) &&
+            actor && actor.isActiveAndEnabled && actor.Brain != null && (actor.Brain.State == NpcState.Audience || actor.Brain.State == NpcState.Gathering) &&
             actor.Brain.Focus == incident.Position;
 
         const float HornSeconds = 6;
-        readonly HashSet<NpcAgent> listeners = new HashSet<NpcAgent>();
-        float hornUntil, hornRate;
+        // 확성기로 부른 주민별 초당 의심 상승량 (주민마다 무작위)
+        readonly Dictionary<NpcAgent, float> listeners = new Dictionary<NpcAgent, float>();
+        float hornUntil, hornMin, hornMax;
 
         // 들키면 확성기로 부른 주민의 의심 상승도 거기서 끝난다.
         void StopHorn()
@@ -155,8 +201,9 @@ namespace MakingJam.NPC
         Attempt hornAttempt;
 
         // 호출 범위는 플레이어 기준, 목적지는 가장 가까운 진행 중 사고다.
+        // 주민마다 의심이 minSuspicion~maxSuspicion 사이로 무작위로 오르되 MegaphoneSuspicionCap에서 멈춘다.
         // 정의로는 끌려오지 않고 의심만 오른다.
-        public void UseMegaphone(Vector2 origin, float radius, float suspicion, float officerSuspicion = 0)
+        public void UseMegaphone(Vector2 origin, float radius, float minSuspicion, float maxSuspicion, float officerSuspicion = 0)
         {
             if (!isActiveAndEnabled) return;
             foreach (var item in incidents)
@@ -172,8 +219,9 @@ namespace MakingJam.NPC
             listeners.Clear();
             hornAttempt = new Attempt();
             hornUntil = Now + HornSeconds;
-            hornRate = suspicion / HornSeconds;
-            Gather(origin, radius, suspicion, target);
+            hornMin = minSuspicion;
+            hornMax = Mathf.Max(minSuspicion, maxSuspicion);
+            Gather(origin, radius, target, hornMax > 0);
             if (officerSuspicion > 0 && HasOfficer &&
                 Vector2.Distance(officer.transform.position, origin) <= radius &&
                 officer.Brain.RaiseSuspicion(officerSuspicion))
@@ -181,7 +229,8 @@ namespace MakingJam.NPC
         }
 
         // 사고 주변을 걷는 주민을 가장 가까운 사고 현장으로 모은다.
-        void Gather(Vector2 origin, float radius, float increase, NpcIncident forced = null)
+        // listen: 확성기 호출이면 모인 주민의 의심도 오르게 한다.
+        void Gather(Vector2 origin, float radius, NpcIncident forced = null, bool listen = false)
         {
             if (residents == null) return;
             foreach (var actor in residents)
@@ -197,7 +246,7 @@ namespace MakingJam.NPC
                 if (TryReserve(incident, out var seat))
                 {
                     brain.Gather(seat, incident.Position);
-                    if (forced != null && increase > 0) listeners.Add(actor);
+                    if (forced != null && listen) listeners[actor] = UnityEngine.Random.Range(hornMin, hornMax) / HornSeconds;
                 }
             }
         }

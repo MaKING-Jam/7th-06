@@ -80,7 +80,7 @@ namespace MakingJam.NPC
 
         internal void Nudge(Vector2 offset)
         {
-            if (Brain.State != NpcState.Patrol || offset.sqrMagnitude < 0.000001f) return;
+            if (Brain.Entering || Brain.WatchingPlayer || Brain.State != NpcState.Patrol || offset.sqrMagnitude < 0.000001f) return;
             Vector2 p = Brain.Position;
             if (walls.value != 0 && Physics2D.CircleCast(p, 0.25f, offset.normalized, offset.magnitude, walls)) return;
             Brain.SyncPosition(p + offset);
@@ -93,7 +93,8 @@ namespace MakingJam.NPC
             Brain.SyncPosition(transform.position);
             bool sees = canSee && player && Brain.InView(player.position, Range, Angle) &&
                 (walls.value == 0 || !Physics2D.Linecast(Brain.Position, player.position, walls));
-            var result = Brain.Tick(dt, sees, gain * GainScale, officerPosition, holdDecay ? 0 : Decay, Pause);
+            var result = Brain.Tick(dt, sees, gain * GainScale, officerPosition, holdDecay ? 0 : Decay, Pause,
+                sees ? (Vector2)player.position : default);
             Vector2 p = Brain.Position;
             transform.position = new Vector3(p.x, p.y, transform.position.z);
             return result;

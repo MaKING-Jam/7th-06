@@ -25,7 +25,7 @@ namespace MakingJam.Items
 
         void OnRoundStarted(Round round)
         {
-            if (round == Round.Morning) readyAt = 0f;
+            readyAt = 0f;
         }
 
         // 같은 프레임에 설치나 구출이 시작되면 해당 행동을 우선한다.
@@ -45,6 +45,7 @@ namespace MakingJam.Items
                 !player.CanAct || CooldownRemaining > 0f) return false;
 
             readyAt = Time.time + cooldownSeconds;
+            GameAudio.Play("sfx_megaphone");
             Used?.Invoke(player.GetComponent<Rigidbody2D>().position, radius, suspicionIncrease);
             return true;
         }

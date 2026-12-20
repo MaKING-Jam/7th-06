@@ -1,4 +1,5 @@
 using MakingJam.Ending;
+using UnityEngine;
 
 namespace MakingJam.Player
 {
@@ -17,6 +18,17 @@ namespace MakingJam.Player
                     // 계속 나대용은 다른 진입 경로와 같이 확인창을 거친다.
                     Challenge = () => ChallengeConfirm.Show(StartChallenge),
                 });
+        }
+
+        // IMGUI 화면(일시정지 메뉴 등)에 엔딩과 같은 계속 나대용 버튼 그림을 그린다. 잠겨 있으면 회색 그림.
+        static bool ChallengeButton(Rect rect, bool open)
+        {
+            bool hover = open && rect.Contains(Event.current.mousePosition);
+            string art = !open ? "btn_challenge_locked" : hover ? "btn_challenge_hover" : "btn_challenge_normal";
+            var texture = MinigameTextures.Load("Ending/" + art);
+            if (texture && Event.current.type == EventType.Repaint)
+                GUI.DrawTexture(rect, texture, ScaleMode.ScaleToFit);
+            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
     }
 }

@@ -7,7 +7,8 @@ namespace MakingJam.Ending
     // 버튼은 EndingButtons가 같은 바 오른쪽에 붙인다.
     sealed class EndingDock : MonoBehaviour
     {
-        const float CountDelay = .8f, CountSeconds = .9f;
+        // 집계음(EndingSound)과 함께 바로 올라가기 시작한다.
+        const float CountDelay = 0, CountSeconds = EndingSound.TallySeconds;
         const int SRankClaps = 6000, MaxStrikes = 3;
         // caught_plate_blank 그림 안에 그려진 꺼진 램프 3개의 가운데(그림 왼쪽 위 기준).
         // lamp_on(48px)은 판의 램프와 같은 크기로 그려져 있어 1:1로 겹친다. 램프 테두리는 판에서 y 25~58, 그림에서 12~45.
@@ -40,7 +41,7 @@ namespace MakingJam.Ending
 
         void Update() => Tick();
 
-        // 잠깐 쉬었다가 0에서 최종 박수까지 빠르게 올라간다.
+        // 0에서 최종 박수까지 처음엔 빠르게, 끝에서 천천히 올라간다.
         void Tick()
         {
             float t = Mathf.Clamp01((Time.unscaledTime - shownAt - CountDelay) / CountSeconds);

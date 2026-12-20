@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using MakingJam.Core;
 using MakingJam.Items;
 using MakingJam.Player;
@@ -125,7 +126,6 @@ namespace MakingJam.NPC
         void OnDestroy()
         {
             if (director) director.AlertRaised -= Notify;
-            if (rescueShade) Destroy(rescueShade.gameObject);
             if (nightMask) Destroy(nightMask);
             if (bananaIcon) Destroy(bananaIcon);
             if (ringSprite) { Destroy(ringSprite.texture); Destroy(ringSprite); }
@@ -294,6 +294,30 @@ namespace MakingJam.NPC
         Vector2 InteractionPoint(int i) => i == 0 || slots[i].Phase == Phase.Evidence
             ? slots[i].Site : (Vector2)traps[i - 1].transform.position;
 
+        public void FinishBanana(float off, Outcome result)
+        {
+            Finish(NpcQuest.Banana, result);
+
+            if (off <= TimingPerfect)
+            {
+                clap.StartClap("Perfect");
+            }
+            else if(off <= TimingGood)
+            {
+                clap.StartClap("Good");
+            }
+            else clap.StartClap("Miss");
+
+            StartCoroutine(WaitForClapping(result));
+        }
+
+        IEnumerator WaitForClapping(Outcome result)
+        {
+            yield return new WaitForSeconds(2f);
+
+            clap.EndClap();
+        }
+
         void Update()
         {
             if (pendingCover && !pendingCover.FadingIn) ApplyPopulation(game.CurrentRound);
@@ -308,14 +332,14 @@ namespace MakingJam.NPC
             }
             if (timing)
             {
-                if (Time.time - startedAt > TimingSeconds) Finish(NpcQuest.Banana, Outcome.Miss);
+                if (Time.time - startedAt > TimingSeconds) FinishBanana(10000f, Outcome.Miss);
                 else if (Input.GetKeyDown(KeyCode.Space))
                 {
                     GameAudio.PlayBananaPop();
                     float off = Mathf.Abs(TimingPosition - .5f);
                     if (off <= TimingGood) PlayRescueSound(NpcQuest.Banana,
                         off <= TimingPerfect ? RescueResult.Perfect : RescueResult.Good);
-                    Finish(NpcQuest.Banana, off <= TimingGood ? Outcome.Player : Outcome.Miss);
+                    FinishBanana(off, off <= TimingGood ? Outcome.Player : Outcome.Miss);
                     if (off <= TimingPerfect) CutIn.Show(CutIn.Kind.Perfect, NpcQuest.Banana);
                 }
                 return;

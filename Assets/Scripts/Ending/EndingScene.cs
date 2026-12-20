@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Serialization;
 
 // 일반 모드 엔딩 화면. GameManager.GetGrade()의 번호로 패널 하나를 켜고,
-// 그 위에 엔딩별 그림(EndingDecor)과 아래 바(EndingDock·EndingButtons)를 얹는다.
+// 그 위에 엔딩별 그림(EndingDecor)과 아래 바(EndingDock·EndingButtons)를 얹고 효과음(EndingSound)을 울린다.
 public class EndingScene : MonoBehaviour
 {
     [SerializeField] GameObject[] panels;
@@ -12,6 +12,7 @@ public class EndingScene : MonoBehaviour
 
     EndingDock score;
     EndingButtons buttons;
+    EndingSound sound;
 
     public void Bind(EndingActions actions)
     {
@@ -31,10 +32,12 @@ public class EndingScene : MonoBehaviour
         dock.transform.SetAsLastSibling();
         score.Show((int)PlayerInfo.score, strikes);
         buttons.Show(id == EndingStory.RankS);
+        sound.Play(id, (int)PlayerInfo.score);
     }
 
     public void HideEnding()
     {
+        if (sound) sound.Stop();
         foreach (var panel in panels) panel.SetActive(false);
         if (dock) dock.SetActive(false);
     }
@@ -45,5 +48,6 @@ public class EndingScene : MonoBehaviour
         var bar = (RectTransform)dock.transform;
         score = EndingDock.Build(bar);
         buttons = EndingButtons.Build(bar);
+        sound = EndingSound.Attach(gameObject);
     }
 }

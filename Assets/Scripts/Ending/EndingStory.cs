@@ -28,7 +28,7 @@ namespace MakingJam.Ending
     public sealed class EndingStory
     {
         public const int Count = 7;
-        public const int RankS = 0;
+        public const int RankS = 0, Citizen = 3;
 
         public readonly EndingLayer[] Layers;
         // 관종 엔딩의 빨간 띠: 등급 제목 그림과 남색 상자 안의 두 줄 설명(리치 텍스트). 그 밖의 엔딩은 null.

@@ -6,13 +6,15 @@ using T = MinigameTextures;
 
 namespace MakingJam.Player
 {
-    // 계속 나대용 결과 화면. 최종 박수에 맞는 그림(ChallengeResultArt)을 화면 가득 깔고 판 안에 기록을 쓴다.
-    // 이미지 저장은 버튼과 안내 문구를 숨긴 화면 전체를 찍는다.
+    // 계속 나대용 결과 화면. 최종 박수에 맞는 그림(ChallengeResultArt)을 카드로 위에 두고 판 안에 기록을 쓰며,
+    // 조작 버튼은 카드 밖 아래에 둔다. 이미지 저장은 카드 영역만 찍으므로 버튼은 그림에 들어가지 않는다.
     public sealed class ChallengeResultView : MonoBehaviour
     {
         const string GameTitle = "영웅은 셀프입니다!";
         const float FadeSeconds = .35f, NoticeSeconds = 4f;
         static readonly Rect Screen960 = new Rect(0, 0, S.Width, S.Height);
+        // 그림(16:9)을 줄인 카드. 카드 안은 960×540 좌표로 그린 뒤 이 크기로 줄인다.
+        static readonly Rect Card = new Rect(72, 10, 816, 459);
         // 그림 속 노란 판과 같은 색
         static readonly Color BoardYellow = new Color32(252, 212, 28, 255), BoardCream = new Color32(253, 246, 224, 255);
 
@@ -51,14 +53,9 @@ namespace MakingJam.Player
             {
                 var tint = GUI.color;
                 GUI.color = new Color(1, 1, 1, capturing ? 1 : Mathf.Clamp01(age / FadeSeconds));
-                if (S.Repaint)
-                {
-                    S.Fill(Screen960, C.Navy);
-                    S.Cover(T.Load(art.Picture), Screen960);
-                    if (art.DrawsBoard) DrawBoard(art.Board);
-                }
-                DrawRecord(art.Board, age);
-                if (!capturing) DrawButtons(art.Buttons);
+                S.Fill(Screen960, C.Navy);
+                DrawCard(age);
+                if (!capturing) DrawButtons();
                 GUI.color = tint;
             }
             finally
@@ -66,6 +63,19 @@ namespace MakingJam.Player
                 S.End();
                 GUI.depth = depth;
             }
+        }
+
+        void DrawCard(float age)
+        {
+            var screen = GUI.matrix;
+            GUI.matrix = screen * Matrix4x4.TRS(new Vector3(Card.x, Card.y), Quaternion.identity, Vector3.one * (Card.width / S.Width));
+            if (S.Repaint)
+            {
+                S.Cover(T.Load(art.Picture), Screen960);
+                if (art.DrawsBoard) DrawBoard(art.Board);
+            }
+            DrawRecord(art.Board, age);
+            GUI.matrix = screen;
         }
 
         // 달리기 그림처럼 판이 없는 그림에 그림 속 판과 같은 모양(남색 외곽선·노란 테두리·크림색 안쪽)을 그린다.
@@ -134,11 +144,11 @@ namespace MakingJam.Player
             return GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
 
-        // 그림마다 정한 빈 자리에 저장 · 다시 · 홈 버튼을 한 줄로 둔다.
-        void DrawButtons(Vector2 at)
+        // 카드 아래 가운데에 저장 · 다시 · 홈 버튼을 한 줄로 둔다.
+        void DrawButtons()
         {
-            float y = at.y;
-            var save = new Rect(at.x, y, 150, 56);
+            float y = Card.yMax + 12;
+            var save = new Rect(S.Width / 2 - 147, y, 150, 56);
             if (TextButton(save, "이미지 저장", C.Gold) && !capturing) StartCoroutine(SaveImage());
             if (IconButton(new Rect(save.xMax + 14, y - 2, 58, 60), T.Restart, C.Gold))
                 sandbox.RetryGame();
@@ -146,7 +156,8 @@ namespace MakingJam.Player
                 sandbox.ReturnToTitle();
 
             if (Time.unscaledTime >= noticeUntil || string.IsNullOrEmpty(notice)) return;
-            var area = new Rect(at.x, y + 64, 520, 26);
+            // 안내는 카드 아래쪽 위에 잠깐 띄운다(저장할 때는 버튼과 함께 숨는다).
+            var area = new Rect(S.Width / 2 - 260, Card.yMax - 36, 520, 26);
             S.Round(area, C.Navy);
             S.Label(area, notice, 14, C.Cream);
             // 다운로드가 보이지 않는 브라우저를 위해 같은 그림을 직접 띄워 저장할 수 있게 한다.
@@ -169,9 +180,9 @@ namespace MakingJam.Player
             GameAudio.Play("s52_button_1");
             string file = $"hero-self-{ChallengeMode.Id.ToLowerInvariant()}-{Run.FinalScore}-{System.DateTime.Now:yyyyMMdd-HHmmss}.png";
             ResultImageSaver.Result result = ResultImageSaver.Result.Failed;
-            // 버튼을 숨긴 프레임이 그려진 뒤 화면 전체를 읽는다.
+            // 버튼을 숨긴 프레임이 그려진 뒤 카드만 읽는다.
             yield return null;
-            yield return ResultImageSaver.Capture(Screen960, file, value => result = value);
+            yield return ResultImageSaver.Capture(Card, file, value => result = value);
             capturing = false;
             saved = result != ResultImageSaver.Result.Failed;
             notice = result switch

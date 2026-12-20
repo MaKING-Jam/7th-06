@@ -9,6 +9,11 @@ namespace MakingJam.Player
         static readonly Color Navy = new Color32(26, 42, 78, 255);
         static readonly Color Red = new Color32(209, 55, 48, 255);
         static readonly Color Gray = new Color32(212, 206, 192, 255);
+        static readonly Color Success = new Color32(32, 128, 78, 255);
+        static readonly string[] SuccessMessages = {
+            "좋아요!", "다섯 단계 완료!", "바나나 설치 성공!", "짝짝짝! 좋아요!",
+            "증거 정리 완료!", "네 방향 이동 성공!", "주민 호출 성공!", "준비 완료!"
+        };
         static Sprite arrowSprite;
         static readonly string[] Titles = {
             "나대용이 (자작)영웅이 되도록 도와주세요!",
@@ -161,7 +166,7 @@ namespace MakingJam.Player
             copy.resizeTextForBestFit = true;
             copy.resizeTextMinSize = 16;
             copy.resizeTextMaxSize = 21;
-            feedback = Label(guide, "", new Rect(870, 381, 382, 47), 25, new Color32(32, 128, 78, 255));
+            feedback = Label(guide, "", new Rect(870, 381, 382, 47), 25, Success);
             inputFrame = Box(guide, new Rect(870, 428, 382, 219), Navy, true);
             Box(guide, new Rect(873, 431, 376, 213), Color.white, true);
             // 진행 바나 연타 표시가 없는 장은 세 줄만 상자 중심에 맞춘다.
@@ -345,7 +350,9 @@ namespace MakingJam.Player
             if (sheet > 1 && Input.GetKeyDown(KeyCode.Backspace)) { ShowSheet(sheet - 1); return; }
             if (advanceAt > 0)
             {
-                if (Time.unscaledTime >= advanceAt) ShowSheet(sheet + 1);
+                if (Time.unscaledTime < advanceAt) return;
+                if (sheet == Titles.Length) CloseGuide();
+                else ShowSheet(sheet + 1);
                 return;
             }
             // 마우스 클릭은 키 입력이 아니므로 오입력 표시에서 제외한다.
@@ -357,8 +364,10 @@ namespace MakingJam.Player
             bool space = Input.GetKeyDown(KeyCode.Space);
             switch (sheet)
             {
-                case 1: if (space) ShowSheet(2); return;
-                case 8: if (space) CloseGuide(); return;
+                case 1:
+                case 8:
+                    if (space) progress = 1;
+                    break;
                 case 2:
                 case 3:
                 case 5:
@@ -398,9 +407,14 @@ namespace MakingJam.Player
             inputFrame.color = Navy;
             if (after) after.alpha = 1;
             if (sheet != 6) ShowKey(0, true);
-            if (sheet == 2) FooterPrompt("다섯 단계 완료!");
-            if (sheet != 2) feedback.text = "좋아요!";
-            advanceAt = Time.unscaledTime + (sheet == 2 ? .45f : 1.05f);
+            string message = SuccessMessages[sheet - 1];
+            if (sheet == 2 || sheet == 8)
+            {
+                FooterPrompt(message);
+                instruction.color = Success;
+            }
+            else feedback.text = message;
+            advanceAt = Time.unscaledTime + (sheet == 1 || sheet == 8 ? .55f : sheet == 2 ? .75f : 1.05f);
         }
     }
 }

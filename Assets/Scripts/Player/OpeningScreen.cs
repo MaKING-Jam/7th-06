@@ -69,10 +69,11 @@ namespace MakingJam.Player
             return image;
         }
 
-        Text Label(Transform parent, string value, Rect r, int size, Color color)
+        // title: 큰 제목 글꼴(KBO 다이아고딕)
+        Text Label(Transform parent, string value, Rect r, int size, Color color, bool title = false)
         {
             var text = Place(parent, "Text", r.x, r.y, r.width, r.height).gameObject.AddComponent<Text>();
-            text.font = font;
+            text.font = title ? MakingJam.NPC.GameFont.Title() : font;
             text.fontSize = size;
             text.alignment = TextAnchor.MiddleCenter;
             text.color = color;

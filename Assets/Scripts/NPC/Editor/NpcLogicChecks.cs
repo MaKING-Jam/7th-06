@@ -162,14 +162,21 @@ namespace MakingJam.NPC
                 director.ResetRound();
                 director.BeginIncident(NpcQuest.Cat, Vector2.left * 14, null);
                 var near = director.BeginIncident(NpcQuest.Ladder, Vector2.right * 11, null);
-                director.UseMegaphone(Vector2.zero, 5, 22);
+                director.UseMegaphone(Vector2.zero, 5, 22, 22);
                 Require(actor.Brain.Focus == near.Position && actor.Brain.Suspicion == 0, "nearest rescue");
                 for (int i = 0; i < 30; i++) director.StepSimulation(.1f);
                 Require(Mathf.Abs(actor.Brain.Suspicion - 11) < .01f, "half horn gain");
                 for (int i = 0; i < 30; i++) director.StepSimulation(.1f);
                 Require(Mathf.Abs(actor.Brain.Suspicion - 22) < .01f, "full horn gain");
                 director.ResetRound();
-                director.UseMegaphone(actor.Brain.Position, 5, 22);
+                director.BeginIncident(NpcQuest.Ladder, Vector2.right * 11, null);
+                actor.Brain.RaiseSuspicion(80);
+                director.UseMegaphone(Vector2.zero, 5, 35, 35);
+                for (int i = 0; i < 60; i++) director.StepSimulation(.1f);
+                Require(!actor.Brain.IsWitness && actor.Brain.Suspicion <= NpcTuning.MegaphoneSuspicionCap + .01f,
+                    "horn never fills suspicion");
+                director.ResetRound();
+                director.UseMegaphone(actor.Brain.Position, 5, 22, 22);
                 Require(actor.Brain.Focus == actor.Brain.Position, "fallback to caller");
                 director.ResetRound();
                 director.StepSimulation(.1f);

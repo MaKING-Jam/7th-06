@@ -71,14 +71,29 @@ namespace MakingJam.Player
             ResetPractice();
         }
 
+        GUIStyle titleLabel;
+
+        // 종료 화면 제목: 큰 제목 글꼴(KBO 다이아고딕)
         void Badge(Rect rect, string text, Color color)
         {
             GUI.color = new Color(0.035f, 0.06f, 0.14f, 0.96f);
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
             GUI.color = color;
-            GUI.Label(rect, text, label);
+            titleLabel ??= new GUIStyle(label) { font = MakingJam.NPC.GameFont.Title(), fontStyle = FontStyle.Normal };
+            titleLabel.fontSize = Mathf.RoundToInt(label.fontSize * 1.25f);
+            GUI.Label(rect, text, titleLabel);
             GUI.color = Color.white;
         }
+
+        static readonly string[] RoundNames = { "아침", "낮", "밤" };
+
+        string EndTitle() => game.Outcome switch
+        {
+            GameOutcome.Cleared => "세 라운드 모두 박수 1,000 돌파!",
+            GameOutcome.RoundFailed =>
+                $"{RoundNames[(int)game.CurrentRound]} 라운드 박수 {game.LastRoundScore} / 1,000 · 못 넘겼다",
+            _ => "세 번 들켰다! 게임 종료"
+        };
 
         void OnGUI()
         {
@@ -96,8 +111,8 @@ namespace MakingJam.Player
 
                 float center = Screen.width / 2f;
                 float mid = Screen.height / 2f;
-                Badge(new Rect(center - 155 * scale, mid - 60 * scale, 310 * scale, 50 * scale),
-                    "게임 종료", Color.cyan);
+                Badge(new Rect(center - 230 * scale, mid - 60 * scale, 460 * scale, 50 * scale),
+                    EndTitle(), game.Outcome == GameOutcome.Cleared ? new Color(1, .82f, .25f) : Color.cyan);
                 GUI.color = Color.white;
                 var button = new GUIStyle(GUI.skin.button) { font = font, fontSize = label.fontSize };
                 if (GUI.Button(new Rect(center - 100 * scale, mid, 200 * scale, 48 * scale),

@@ -1,87 +1,66 @@
-using System.Collections;
+using MakingJam.NPC;
 using UnityEngine;
-using UnityEngine.UI;
 
-public class MinigameCat : MiniGame
+// 고양이 구출: 제한 시간 안에 Space를 연타해 나무를 오른다.
+// 판 그리기는 MinigameCat.Board.cs
+public partial class MinigameCat : MiniGame
 {
     [SerializeField] float time_limit = 4f;
-    [SerializeField] GameObject Slider;
-
-    [SerializeField] Slider Timer;
-
-    [SerializeField] Slider Progress;
 
     const int Target = 14;
     const int Partial = 9;
     const float PerfectSeconds = 2.6f;
-    private int presses;
-    private int startFrame;
-    private float remainingTime;
-    private bool isGameActive;
 
-    private string result;
+    int presses, startFrame;
+    float remainingTime, pressedAt = -1;
+    bool isGameActive;
+
+    protected override NpcQuest Quest => NpcQuest.Cat;
+
+    public override void StartGame()
+    {
+        presses = 0;
+        remainingTime = time_limit;
+        pressedAt = -1;
+        startFrame = Time.frameCount;
+        isGameActive = true;
+        OpenBoard();
+    }
 
     public override void Cancel()
     {
         isGameActive = false;
-        Slider.SetActive(false);
+        CloseBoard();
     }
 
-    private void Start()
-    {
-        if (!isGameActive) Slider.SetActive(false);
-    }
-
-    private void Update()
+    void Update()
     {
         if (!isGameActive || Time.frameCount == startFrame) return;
 
         remainingTime -= Time.deltaTime;
         if (remainingTime <= 0f)
         {
+            remainingTime = 0f;
             EndGame();
             return;
         }
 
-        Timer.value = remainingTime / time_limit;
-
         if (!Input.GetKeyDown(KeyCode.Space)) return;
         MakingJam.Core.GameAudio.Play("s28_tap_1", .25f);
         presses++;
-        Progress.normalizedValue = (float)presses / Target;
+        pressedAt = Time.unscaledTime;
         if (presses >= Target) EndGame();
     }
 
-    public override void StartGame()
-    {
-        presses = 0;
-        remainingTime = time_limit;
-        startFrame = Time.frameCount;
-        isGameActive = true;
-        Slider.SetActive(true);
-        Progress.normalizedValue = 0f;
-    }
-
-    public void EndGame()
+    void EndGame()
     {
         if (!isGameActive) return;
-        Cancel();
+        isGameActive = false;
         float elapsed = time_limit - remainingTime;
         bool perfect = presses >= Target &&
             (elapsed <= PerfectSeconds || Mathf.Approximately(elapsed, PerfectSeconds));
-
-        result = perfect ? "Perfect" : presses >= Partial ? "Good" : "Miss";
-        StartCoroutine(ShowResult());
-    }
-
-    IEnumerator ShowResult()
-    {
-        ShowCutScene(result);
-
-        yield return new WaitForSeconds(1.5f);
-
-        HideCutScene();
-
-        Finish(result);
+        string result = perfect ? RescueResult.Perfect : presses >= Partial ? RescueResult.Good : RescueResult.Miss;
+        if (result == RescueResult.Miss) Flash();
+        Conclude(result);
     }
 }

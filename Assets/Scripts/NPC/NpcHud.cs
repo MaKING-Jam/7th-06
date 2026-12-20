@@ -504,8 +504,6 @@ namespace MakingJam.NPC
 
         void DrawAction(Camera cam, NpcQuest? target)
         {
-            const float laneY = 444;
-            const float timingNoteY = laneY - NoteHeight - NoteGap;
             if (placingBanana) DrawPeel(ScreenPoint(cam, bananaPreview), true);
             for (int i = 0; i < slots.Length; i++)
             {
@@ -543,14 +541,6 @@ namespace MakingJam.NPC
                         compact: true, nearTarget: true);
                 }
             }
-            if (timing)
-            {
-                Note(Width / 2, timingNoteY, "노란 구간에서 Space", Tone.Plate);
-                var lane = new Rect(Width / 2 - 165, laneY, 330, 26);
-                Panel(lane, Tone.Info);
-                Fill(new Rect(lane.x + 8 + 115, lane.y + 7, 84, 12), BarGold);
-                Fill(new Rect(lane.x + 8 + 310 * TimingPosition, lane.y + 4, 4, 18), Outline);
-            }
         }
 
         void OnGUI()
@@ -573,20 +563,14 @@ namespace MakingJam.NPC
                 }
                 var cam = Camera.main;
                 if (!cam) return;
-                // 캔버스 구출 패널 앞에는 조작법만 표시한다.
-                if (solving.HasValue && solving != NpcQuest.Banana)
-                {
-                    string guide = solving == NpcQuest.Cat ? "고양이 구출 · Space를 14번 연타하세요" :
-                        solving == NpcQuest.Ladder ? "사다리 구출 · 왼쪽부터 방향키를 순서대로 누르세요" :
-                        "풍선 구출 · Space를 누르고 손이 풍선에 닿으면 떼세요";
-                    Note(Width / 2, 48, guide, Tone.Plate);
-                    return;
-                }
+                // 장치 구출 미니게임은 각자 판(조작법 포함)을 그린다.
+                if (solving.HasValue && solving != NpcQuest.Banana) return;
                 var target = SpaceTarget();
                 DrawActors(cam, target);
                 DrawAction(cam, target);
                 DrawCornerMap();
                 DrawPlayHud();
+                if (timing) DrawTimingBoard();
                 if (Event.current.type != EventType.Repaint) return;
                 bool observed = director.ObserverCount > 0 && !director.Frozen;
                 if (observed)

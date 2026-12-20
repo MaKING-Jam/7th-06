@@ -1,5 +1,5 @@
 using System.Collections;
-using System.Collections.Generic;
+using MakingJam.NPC;
 using UnityEngine;
 
 public interface IMiniGame
@@ -9,47 +9,92 @@ public interface IMiniGame
     void Cancel();
 }
 
-public abstract class MiniGame: MonoBehaviour, IMiniGame
+// 구출 미니게임 공통: 판 열고 닫기, 실패 번쩍임, 판정 도장 → (PERFECT면 컷인) → Finished.
+// 판 내용은 하위 클래스의 DrawBoard가 OnGUI로 그린다.
+public abstract class MiniGame : MonoBehaviour, IMiniGame
 {
-    public GameObject Panel_Perfect;
-    public GameObject Panel_Good;
+    const float PopSeconds = .22f, FlashSeconds = .25f;
+    const float StampSeconds = .8f, PerfectStampSeconds = .45f;
 
-    public GameObject Panel_Miss;
+    public event System.Action<string> Finished;
 
-    public Sprite perfect_img;
+    protected bool BoardOpen { get; private set; }
+    protected float Pop => Mathf.Clamp01((Time.unscaledTime - openedAt) / PopSeconds);
+    protected float FlashAmount => Mathf.Clamp01((flashUntil - Time.unscaledTime) / FlashSeconds);
+
+    // PERFECT 컷인에 쓸 장치
+    protected abstract NpcQuest Quest { get; }
+
+    float openedAt, flashUntil, stampedAt;
+    string stamped;
 
     public abstract void StartGame();
-    public event System.Action<string> Finished;
 
     public abstract void Cancel();
 
-    public void Finish(string result)
+    protected abstract void DrawBoard();
+
+    protected void OpenBoard()
     {
+        StopAllCoroutines();
+        BoardOpen = true;
+        openedAt = Time.unscaledTime;
+        flashUntil = 0;
+        stamped = null;
+    }
+
+    protected void CloseBoard()
+    {
+        // 도장을 찍는 중에 취소되면 결과를 넘기지 않는다.
+        if (stamped != null) StopAllCoroutines();
+        BoardOpen = false;
+        stamped = null;
+    }
+
+    protected void Flash() => flashUntil = Time.unscaledTime + FlashSeconds;
+
+    protected void Conclude(string result)
+    {
+        StopAllCoroutines();
+        StartCoroutine(ConcludeRoutine(result));
+    }
+
+    IEnumerator ConcludeRoutine(string result)
+    {
+        bool perfect = result == RescueResult.Perfect;
+        stamped = result;
+        stampedAt = Time.unscaledTime;
+        if (!perfect) MakingJam.Core.GameAudio.Play(result == RescueResult.Good ? "s31_judge_2" : "s31_judge_3", .55f);
+        yield return new WaitForSecondsRealtime(perfect ? PerfectStampSeconds : StampSeconds);
+        BoardOpen = false;
+        stamped = null;
+
+        if (perfect)
+        {
+            CutIn.Show(CutIn.Kind.Perfect, Quest);
+            while (CutIn.Active) yield return null;
+        }
+
         Finished?.Invoke(result);
     }
 
-    public void ShowCutScene(string result)
+    void OnGUI()
     {
-        Debug.Log(result);
-
-        if(result == "Perfect")
+        if (!BoardOpen || Screen.height <= 0) return;
+        GUI.depth = -10;
+        MinigameSkin.Begin();
+        try
         {
-            Panel_Perfect.SetActive(true);
+            DrawBoard();
+            if (stamped != null)
+            {
+                var card = MinigameSkin.Card;
+                MinigameSkin.Stamp(new Vector2(card.xMax - 92, card.y + 62), stamped, Time.unscaledTime - stampedAt);
+            }
         }
-        else if(result == "Good")
+        finally
         {
-            Panel_Good.SetActive(true);
+            MinigameSkin.End();
         }
-        else
-        {
-            Panel_Miss.SetActive(true);
-        }
-    }
-
-    public void HideCutScene()
-    {
-        Panel_Perfect.SetActive(false);
-        Panel_Good.SetActive(false);
-        Panel_Miss.SetActive(false);
     }
 }

@@ -81,6 +81,8 @@ namespace MakingJam.NPC
                 if (marker) marker.gameObject.SetActive(false);
                 body = Part("Body", skin.walk[0], 0);
                 body.transform.localScale = Vector3.one * skin.scale;
+                stunStars = gameObject.AddComponent<NpcStunStars>();
+                stunStars.Attach(body);
             }
             mask = Mask(agent.Angle, out sector);
             cone = Part("Sight", sector, -800);
@@ -102,6 +104,7 @@ namespace MakingJam.NPC
         static Material dashMaterial;
         static NpcDirector director;
         SpriteRenderer icon;
+        NpcStunStars stunStars;
         Sprite[] dispatchRun, dispatchWalk, dispatchIdle;
         LineRenderer reportLine;
         Sprite shownIcon;
@@ -365,7 +368,8 @@ namespace MakingJam.NPC
                     frame = skin.inspect.Length > 0 ? Frame(skin.inspect, 3) : Frame(skin.idle, 2, row, 2);
                     break;
                 default:
-                    if (agent.Applauding && skin.clap.Length > 0) frame = Frame(skin.clap, 6);
+                    // 박수는 제자리에서만 친다. 걸어가는 중(사고 지점으로 모이는 중 등)에는 걷는 모습.
+                    if (agent.Applauding && !moving && skin.clap.Length > 0) frame = Frame(skin.clap, 6);
                     else if (moving)
                     {
                         bool hurry = brain.State == NpcState.Witness || brain.State == NpcState.Gathering;
@@ -376,6 +380,7 @@ namespace MakingJam.NPC
             }
             if (frame) body.sprite = frame;
             body.flipX = flip;
+            if (stunStars) stunStars.Visible = brain.State == NpcState.Stunned;
             body.sortingOrder = Mathf.RoundToInt(-transform.position.y * 100);
         }
 

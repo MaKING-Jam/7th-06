@@ -129,6 +129,7 @@ namespace MakingJam.NPC
             SetInstalling(false);
             ClearBanana();
             Frozen = false;
+            Rescuing = null;
             SetAfternoon(false);
             if (officer) officer.Brain?.ResetObservation();
             foreach (var actor in residents)
@@ -143,8 +144,9 @@ namespace MakingJam.NPC
             actor.Brain.Focus == incident.Position;
 
         const float HornSeconds = 6;
-        readonly HashSet<NpcAgent> listeners = new HashSet<NpcAgent>();
-        float hornUntil, hornRate;
+        // 확성기로 부른 주민별 초당 의심 상승량 (주민마다 무작위)
+        readonly Dictionary<NpcAgent, float> listeners = new Dictionary<NpcAgent, float>();
+        float hornUntil, hornMin, hornMax;
 
         // 들키면 확성기로 부른 주민의 의심 상승도 거기서 끝난다.
         void StopHorn()
@@ -155,8 +157,9 @@ namespace MakingJam.NPC
         Attempt hornAttempt;
 
         // 호출 범위는 플레이어 기준, 목적지는 가장 가까운 진행 중 사고다.
+        // 주민마다 의심이 minSuspicion~maxSuspicion 사이로 무작위로 오르되 MegaphoneSuspicionCap에서 멈춘다.
         // 정의로는 끌려오지 않고 의심만 오른다.
-        public void UseMegaphone(Vector2 origin, float radius, float suspicion, float officerSuspicion = 0)
+        public void UseMegaphone(Vector2 origin, float radius, float minSuspicion, float maxSuspicion, float officerSuspicion = 0)
         {
             if (!isActiveAndEnabled) return;
             foreach (var item in incidents)
@@ -172,8 +175,9 @@ namespace MakingJam.NPC
             listeners.Clear();
             hornAttempt = new Attempt();
             hornUntil = Now + HornSeconds;
-            hornRate = suspicion / HornSeconds;
-            Gather(origin, radius, suspicion, target);
+            hornMin = minSuspicion;
+            hornMax = Mathf.Max(minSuspicion, maxSuspicion);
+            Gather(origin, radius, target, hornMax > 0);
             if (officerSuspicion > 0 && HasOfficer &&
                 Vector2.Distance(officer.transform.position, origin) <= radius &&
                 officer.Brain.RaiseSuspicion(officerSuspicion))
@@ -181,7 +185,8 @@ namespace MakingJam.NPC
         }
 
         // 사고 주변을 걷는 주민을 가장 가까운 사고 현장으로 모은다.
-        void Gather(Vector2 origin, float radius, float increase, NpcIncident forced = null)
+        // listen: 확성기 호출이면 모인 주민의 의심도 오르게 한다.
+        void Gather(Vector2 origin, float radius, NpcIncident forced = null, bool listen = false)
         {
             if (residents == null) return;
             foreach (var actor in residents)
@@ -197,7 +202,7 @@ namespace MakingJam.NPC
                 if (TryReserve(incident, out var seat))
                 {
                     brain.Gather(seat, incident.Position);
-                    if (forced != null && increase > 0) listeners.Add(actor);
+                    if (forced != null && listen) listeners[actor] = UnityEngine.Random.Range(hornMin, hornMax) / HornSeconds;
                 }
             }
         }

@@ -15,8 +15,7 @@ namespace MakingJam.Player
         public KeyCode BananaKey { get; set; } = KeyCode.E;
         public bool CanMove => isActiveAndEnabled && !gameLocked && !inMinigame;
         public bool CanAct => CanMove && !installing;
-        public bool HasMoveInput => Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.D) ||
-                                    Input.GetKey(KeyCode.S) || Input.GetKey(KeyCode.W);
+        public bool HasMoveInput => MoveInput.AnyHeld;
         public event Action<Vector2> BananaRequested;
         public event Action<PlayerInteractionTarget> InteractionRequested;
 
@@ -25,8 +24,8 @@ namespace MakingJam.Player
         void Update()
         {
             if (!CanMove) return;
-            direction = ReadDirection(Input.GetKey(KeyCode.A), Input.GetKey(KeyCode.D),
-                Input.GetKey(KeyCode.S), Input.GetKey(KeyCode.W));
+            direction = ReadDirection(MoveInput.Held(MoveInput.Left), MoveInput.Held(MoveInput.Right),
+                MoveInput.Held(MoveInput.Down), MoveInput.Held(MoveInput.Up));
 
             if (!CanAct) return;
             if (Input.GetKeyDown(BananaKey))

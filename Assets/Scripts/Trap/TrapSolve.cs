@@ -1,11 +1,12 @@
 using UnityEngine;
 
+// 장치 구출: Space로 미니게임을 시작하고, 끝나면 2초 박수 유도(ClapStarted) → 장치 상태 갱신 → Finished.
 public class TrapSolve : MonoBehaviour
 {
+    const float ClapSeconds = 2f;
+
     [SerializeField] TrapController trap;
     [SerializeField] GameObject miniGame;
-
-    [SerializeField] GameObject Panel_Clap;
 
     [SerializeField] ClapScore clapScore;
 
@@ -13,11 +14,14 @@ public class TrapSolve : MonoBehaviour
 
     public System.Func<bool> CanStart;
     public System.Action<int, string> Finished;
-    private MiniGame activeGame;
+    // 미니게임이 끝나고 박수 유도가 시작될 때
+    public System.Action ClapStarted;
 
-    private float clappingTime = -2f;
+    MiniGame activeGame;
+    float clapElapsed = -1f;
+    string result;
 
-    private string result;
+    bool Clapping => clapElapsed >= 0f;
 
     public void Cancel()
     {
@@ -28,42 +32,34 @@ public class TrapSolve : MonoBehaviour
         game.Cancel();
     }
 
-    void OnFinished(string result)
+    void OnFinished(string grade)
     {
         Cancel();
-
-        clapScore.StartClap(trap_id, result);
-
-        this.result = result;
-        Panel_Clap.SetActive(true);
-        clappingTime = 0f;
-
+        result = grade;
+        clapScore.StartClap(grade);
+        clapElapsed = 0f;
+        ClapStarted?.Invoke();
     }
 
-    private void Update()
+    void Update()
     {
-        if (trap.currentState != TrapController.state.Caught || !trap.isInteractable) return;
-        if (Input.GetKeyDown(KeyCode.Space)) TryStartGame();
+        if (trap.currentState != TrapController.state.Caught || !trap.isInteractable || CutIn.Active) return;
 
-        if(clappingTime >= 0f)
+        if (!Clapping)
         {
-            clappingTime += Time.deltaTime;
-
-            if(clappingTime >= 2f)
-            {
-                clappingTime = -2f;
-
-                Panel_Clap.SetActive(false);
-
-                if (trap.currentState == TrapController.state.Caught) trap.CompleteState();
-                Finished?.Invoke(trap_id, result);
-
-                clapScore.EndClap();
-            }
+            if (Input.GetKeyDown(KeyCode.Space)) TryStartGame();
+            return;
         }
+
+        clapElapsed += Time.deltaTime;
+        if (clapElapsed < ClapSeconds) return;
+        clapElapsed = -1f;
+        clapScore.EndClap();
+        trap.CompleteState();
+        Finished?.Invoke(trap_id, result);
     }
 
-    private void TryStartGame()
+    void TryStartGame()
     {
         // CanStart freezes the NPC simulation, so validate the game first.
         if (activeGame || !miniGame || !miniGame.TryGetComponent<MiniGame>(out var game)) return;

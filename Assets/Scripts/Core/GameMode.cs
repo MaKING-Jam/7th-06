@@ -23,6 +23,9 @@ namespace MakingJam.Core
         public const string LockedNotice = "S급을 달성하면 열려요!";
         public const string HiddenHint = "막이 오르기 전에도 박수를…?";
 
+        // 결과 화면 그림 구간: 3,000 미만 '이럴 거면 왜 나대용?', 6,000 미만 '오~ 좀 나대용?', 그 이상 고득점 자랑
+        public const int MidClaps = 3000, BragClaps = 6000;
+
         public const int MaxStrikes = 3;
         // 홈 화면 히든 루트: 박수 유도 창에서 보너스가 가득 차는 횟수에서 따온 숫자
         public const int HiddenClaps = 14;

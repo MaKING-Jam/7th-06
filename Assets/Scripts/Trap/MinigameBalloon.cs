@@ -22,6 +22,15 @@ public partial class MinigameBalloon : MiniGame
     int tries;
     float readyLeft, rise, bobPhase, handHeight;
     string result;
+    AudioSource reach;
+
+    void Awake()
+    {
+        reach = gameObject.AddComponent<AudioSource>();
+        reach.playOnAwake = false;
+        reach.volume = .28f;
+        reach.clip = Resources.Load<AudioClip>("GameAudio/floraphonic-cartoon-slide-whistle-up-1-176649");
+    }
 
     // 위아래로 살랑이는 실제 풍선 높이
     float BalloonHeight => rise + Mathf.Sin(bobPhase * 3) * BobAmount;
@@ -45,6 +54,7 @@ public partial class MinigameBalloon : MiniGame
     public override void Cancel()
     {
         isPlaying = false;
+        if (reach) reach.Stop();
         CloseBoard();
     }
 
@@ -60,6 +70,7 @@ public partial class MinigameBalloon : MiniGame
         {
             handHeight = Mathf.Max(0, handHeight - HandDropSpeed * Time.deltaTime);
             holding = Ready && Input.GetKeyDown(KeyCode.Space);
+            if (holding && reach.clip) reach.Play();
         }
         else if (Input.GetKey(KeyCode.Space)) handHeight = Mathf.Min(1, handHeight + playerSpeed * Time.deltaTime);
         else Release();
@@ -70,6 +81,7 @@ public partial class MinigameBalloon : MiniGame
     void Release()
     {
         holding = false;
+        reach.Stop();
         string grade = Grade(Mathf.Abs(handHeight - BalloonHeight));
         if (grade == RescueResult.Miss && tries < Retries)
         {
@@ -89,6 +101,7 @@ public partial class MinigameBalloon : MiniGame
     {
         isPlaying = false;
         holding = false;
+        reach.Stop();
         result = grade;
         if (grade == RescueResult.Miss) Flash();
         else MakingJam.Core.GameAudio.Play("s28_tap_1", .3f);

@@ -13,6 +13,7 @@ public class TrapSolve : MonoBehaviour
     [SerializeField] int trap_id;
 
     public System.Func<bool> CanStart;
+    public System.Action<string> Graded;
     public System.Action<int, string> Finished;
     // 미니게임이 끝나고 박수 유도가 시작될 때
     public System.Action ClapStarted;
@@ -28,9 +29,12 @@ public class TrapSolve : MonoBehaviour
         if (!activeGame) return;
         var game = activeGame;
         activeGame = null;
+        game.ResultShown -= OnResultShown;
         game.Finished -= OnFinished;
         game.Cancel();
     }
+
+    void OnResultShown(string grade) => Graded?.Invoke(grade);
 
     void OnFinished(string grade)
     {
@@ -55,6 +59,7 @@ public class TrapSolve : MonoBehaviour
         if (clapElapsed < ClapSeconds) return;
         clapElapsed = -1f;
         clapScore.EndClap();
+        MakingJam.Core.GameAudio.Play("freesound_community-wolf-whistle-6777", .34f);
         trap.CompleteState();
         Finished?.Invoke(trap_id, result);
     }
@@ -66,6 +71,7 @@ public class TrapSolve : MonoBehaviour
         if (CanStart != null && !CanStart()) return;
 
         activeGame = game;
+        game.ResultShown += OnResultShown;
         game.Finished += OnFinished;
         game.StartGame();
     }

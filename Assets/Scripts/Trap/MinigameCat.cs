@@ -35,6 +35,7 @@ public partial class MinigameCat : MiniGame
 
     void Update()
     {
+        if (MakingJam.Player.PlayerSandbox.Paused) return;
         if (!isGameActive || Time.frameCount == startFrame) return;
 
         remainingTime -= Time.deltaTime;

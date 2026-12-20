@@ -55,6 +55,7 @@ public class ClapScore : MonoBehaviour
 
     void Update()
     {
+        if (MakingJam.Player.PlayerSandbox.Paused) return;
         // 라운드가 바뀌면 이번 라운드 박수가 0부터 다시 센다. 챌린지 모드는 누적 박수를 그대로 센다.
         if (ShownValue != shownScore) UpdateUI();
         if (!isClapping) return;
@@ -136,6 +137,8 @@ public class ClapScore : MonoBehaviour
         // 슬라이더 채움 이미지는 값이 0이어도 둥근 끝 너비만큼 남아 보이므로 0점일 때는 숨긴다.
         if (score_slider.fillRect) score_slider.fillRect.gameObject.SetActive(score_slider.value > 0);
     }
+
+    public void ShowScore(bool visible) => score_text.transform.parent.gameObject.SetActive(visible);
 
     void OnGUI()
     {

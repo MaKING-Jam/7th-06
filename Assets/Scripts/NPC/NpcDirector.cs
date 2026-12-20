@@ -186,7 +186,10 @@ namespace MakingJam.NPC
             DismissGuests();
         }
 
-        void LateUpdate() => StepSimulation(Time.deltaTime);
+        void LateUpdate()
+        {
+            if (!MakingJam.Player.PlayerSandbox.Paused) StepSimulation(Time.deltaTime);
+        }
 
         public void StepSimulation(float dt)
         {

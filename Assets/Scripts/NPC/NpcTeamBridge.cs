@@ -295,6 +295,7 @@ namespace MakingJam.NPC
 
         void Update()
         {
+            if (MakingJam.Player.PlayerSandbox.Paused) return;
             if (pendingCover && !pendingCover.FadingIn) ApplyPopulation(game.CurrentRound);
             if (!Playing || CutIn.Active || pendingCover) return;
             if (!Input.GetKey(KeyCode.Space)) waitForSpaceRelease = false;

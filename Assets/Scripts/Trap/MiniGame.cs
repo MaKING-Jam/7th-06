@@ -67,7 +67,7 @@ public abstract class MiniGame : MonoBehaviour, IMiniGame
         ResultShown?.Invoke(result);
         stampedAt = Time.unscaledTime;
         if (!perfect) MakingJam.Core.GameAudio.Play(result == RescueResult.Good ? "s31_judge_2" : "s31_judge_3", .55f);
-        yield return new WaitForSecondsRealtime(perfect ? PerfectStampSeconds : StampSeconds);
+        yield return new WaitForSeconds(perfect ? PerfectStampSeconds : StampSeconds);
         BoardOpen = false;
         stamped = null;
 

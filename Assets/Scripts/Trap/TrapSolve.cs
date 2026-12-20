@@ -47,6 +47,7 @@ public class TrapSolve : MonoBehaviour
 
     void Update()
     {
+        if (MakingJam.Player.PlayerSandbox.Paused) return;
         if (trap.currentState != TrapController.state.Caught || !trap.isInteractable || CutIn.Active) return;
 
         if (!Clapping)

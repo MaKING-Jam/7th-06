@@ -23,6 +23,7 @@ namespace MakingJam.Player
 
         void Update()
         {
+            if (MakingJam.Player.PlayerSandbox.Paused) return;
             if (!CanMove) return;
             direction = ReadDirection(MoveInput.Held(MoveInput.Left), MoveInput.Held(MoveInput.Right),
                 MoveInput.Held(MoveInput.Down), MoveInput.Held(MoveInput.Up));

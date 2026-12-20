@@ -8,7 +8,6 @@ namespace MakingJam.Ending
     sealed class EndingDock : MonoBehaviour
     {
         // 집계음(EndingSound)과 함께 바로 올라가기 시작한다.
-        const float CountDelay = 0, CountSeconds = EndingSound.TallySeconds;
         const int SRankClaps = 6000, MaxStrikes = 3;
         // caught_plate_blank 그림 안에 그려진 꺼진 램프 3개의 가운데(그림 왼쪽 위 기준).
         // lamp_on(48px)은 판의 램프와 같은 크기로 그려져 있어 1:1로 겹친다. 램프 테두리는 판에서 y 25~58, 그림에서 12~45.
@@ -42,11 +41,15 @@ namespace MakingJam.Ending
         void Update() => Tick();
 
         // 0에서 최종 박수까지 처음엔 빠르게, 끝에서 천천히 올라간다.
+        public static int CountAt(int score, float age)
+        {
+            float t = Mathf.Clamp01(age / EndingSound.TallySeconds);
+            return t >= 1 ? score : Mathf.RoundToInt(score * (1 - Mathf.Pow(1 - t, 3)));
+        }
+
         void Tick()
         {
-            float t = Mathf.Clamp01((Time.unscaledTime - shownAt - CountDelay) / CountSeconds);
-            float eased = 1 - Mathf.Pow(1 - t, 3);
-            int shown = Mathf.RoundToInt(score * eased);
+            int shown = CountAt(score, Time.unscaledTime - shownAt);
             count.text = shown.ToString("N0");
             meter.fillAmount = Mathf.Clamp01(shown / (float)SRankClaps);
         }

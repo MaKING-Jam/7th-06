@@ -8,14 +8,16 @@ namespace MakingJam.Ending
         const float Duration = .32f;
 
         float delay, shownAt;
+        bool stamp;
         Vector3 size = Vector3.one;
 
-        public static void Attach(GameObject target, float delay)
+        public static void Attach(GameObject target, float delay, bool stamp = false)
         {
             // AddComponent 안에서 OnEnable이 먼저 불려 크기를 0으로 만들므로 원래 크기를 먼저 기억한다.
             var size = target.transform.localScale;
             var pop = target.AddComponent<EndingPop>();
             pop.delay = delay;
+            pop.stamp = stamp;
             pop.size = size;
             pop.Restart();
         }
@@ -30,6 +32,16 @@ namespace MakingJam.Ending
 
         void Update()
         {
+            if (stamp)
+            {
+                // 집계음이 끝나는 프레임에 착지하고 두 번 작게 튕긴다.
+                float age = Time.unscaledTime - shownAt - EndingSound.TallySeconds;
+                if (age < -.14f) return;
+                float scale = age < 0 ? Mathf.Lerp(1.55f, .91f, Mathf.Pow(1 + age / .14f, 2)) :
+                    age < .22f ? 1 - .09f * Mathf.Cos(age * 48) * (1 - age / .22f) : 1;
+                transform.localScale = size * scale;
+                return;
+            }
             float t = (Time.unscaledTime - shownAt - delay) / Duration;
             if (t < 0) return;
             if (t >= 1)

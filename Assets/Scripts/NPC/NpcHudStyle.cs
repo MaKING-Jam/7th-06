@@ -114,7 +114,7 @@ namespace MakingJam.NPC
             var accent = warning ? Coral : Gold;
             accent.a = alpha;
             Fill(new Rect(area.x + 8, area.center.y - 4, 3, 8), accent);
-            panelText.normal.textColor = new Color(1, .98f, .92f, alpha);
+            panelText.normal.textColor = GameFont.ImGuiTextColor(new Color(1, .98f, .92f, alpha));
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.identity;
             panelText.Draw(new Rect(Mathf.Round((area.x + 17) * sx), Mathf.Round(area.y * sy),
@@ -147,7 +147,7 @@ namespace MakingJam.NPC
                 style.Draw(new Rect(0, 0, width, height), false, false, false, false);
                 GUI.EndGroup();
             }
-            panelText.normal.textColor = InkOf(tone);
+            panelText.normal.textColor = GameFont.ImGuiTextColor(InkOf(tone));
             CrispLabel(new Rect(area.x + paddingX, area.y, textWidth, area.height), content, panelText);
             return area;
         }
@@ -178,12 +178,12 @@ namespace MakingJam.NPC
         {
             var previous = style.normal.textColor;
             var content = new GUIContent(text);
-            style.normal.textColor = edge;
+            style.normal.textColor = GameFont.ImGuiTextColor(edge);
             for (int dx = -1; dx <= 1; dx++)
             for (int dy = -1; dy <= 1; dy++)
                 if (dx != 0 || dy != 0)
                     CrispLabel(new Rect(area.x + dx * 1.2f, area.y + dy * 1.2f, area.width, area.height), content, style);
-            style.normal.textColor = color;
+            style.normal.textColor = GameFont.ImGuiTextColor(color);
             CrispLabel(area, content, style);
             style.normal.textColor = previous;
         }

@@ -145,7 +145,7 @@ namespace MakingJam.Core
         {
             var style = title ? titleLabel : label;
             style.fontSize = size;
-            style.normal.textColor = color;
+            style.normal.textColor = GameFont.ImGuiTextColor(color);
             GUI.Label(area, text, style);
         }
     }

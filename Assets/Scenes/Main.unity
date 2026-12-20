@@ -3861,7 +3861,6 @@ MonoBehaviour:
   clapBonusPoint: 0.05
   score_text: {fileID: 1024510290}
   score_slider: {fileID: 16741173}
-  npc: {fileID: 0}
 --- !u!4 &1255720179
 Transform:
   m_ObjectHideFlags: 0

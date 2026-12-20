@@ -342,6 +342,7 @@ namespace MakingJam.NPC
         void OnCombo(int combo, int points)
         {
             Show($"연쇄 충돌 {combo}콤보! +{points}");
+            clap.AddPoints(points);
             ComboScored?.Invoke(combo, points);
         }
 

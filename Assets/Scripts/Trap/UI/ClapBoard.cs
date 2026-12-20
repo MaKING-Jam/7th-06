@@ -39,7 +39,8 @@ public sealed class ClapBoard
             });
     }
 
-    public void Draw(int claps, float timeLeft)
+    // bonus: 지금까지의 선동 보너스 비율 (0.25 = +25%)
+    public void Draw(int claps, float timeLeft, float bonus)
     {
         if (Screen.height <= 0) return;
         GUI.depth = -10;
@@ -53,7 +54,7 @@ public sealed class ClapBoard
             DrawGrade(card);
             DrawHands(center);
             DrawFloaters(center);
-            DrawCount(card, claps);
+            DrawCount(card, claps, bonus);
             DrawKey(card, claps);
             S.TimeBar(new Rect(card.x + 40, card.yMax - 36, card.width - 80, 14), timeLeft);
         }
@@ -112,7 +113,7 @@ public sealed class ClapBoard
         }
     }
 
-    void DrawCount(Rect card, int claps)
+    void DrawCount(Rect card, int claps, float bonus)
     {
         float bump = clapAt >= 0 ? Mathf.Max(0, 1 - (Time.unscaledTime - clapAt) / .15f) : 0;
         var area = new Rect(card.xMax - 170, card.y + 118, 150, 70);
@@ -121,6 +122,8 @@ public sealed class ClapBoard
         S.Label(area, claps.ToString(), 54, claps > 0 ? C.Gold : C.Muted, TextAnchor.MiddleCenter, true);
         GUI.matrix = matrix;
         S.Label(new Rect(area.x, area.yMax - 4, area.width, 22), "번 짝짝!", 15, C.Ink);
+        S.Label(new Rect(area.x, area.yMax + 18, area.width, 22), $"박수 +{bonus * 100:0}%", 16,
+            bonus > 0 ? C.Gold : C.Muted, TextAnchor.MiddleCenter, true);
     }
 
     static void DrawKey(Rect card, int claps)

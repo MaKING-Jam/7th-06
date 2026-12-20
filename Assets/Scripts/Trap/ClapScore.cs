@@ -18,16 +18,20 @@ public static class PlayerInfo
 }
 
 // 박수 점수: 구출 직후 2초 동안 Space 연타(박수 유도)를 세고, 관객 수·판정 배수와 합쳐 점수를 더한다.
+// 점수 = 관객 수 × 기본 박수 × 판정 배수 × (1 + 선동 보너스) × 상황 배수(정의로 근처·반복 페널티)
 // 박수 유도 창 그리기는 ClapBoard가 맡는다.
 public class ClapScore : MonoBehaviour
 {
     const float ClapSeconds = 2f;
+    // 선동 보너스 상한 (+50%)
+    const float MaxClapBonus = .5f;
 
     // 판정 배수: [0] Perfect, [1] Good, [2] Miss
     [SerializeField] float[] performance;
 
     [SerializeField] float BASE_APPLAUSE = 15;
 
+    // 박수 유도 한 번당 선동 보너스 비율 (0.05 = 5%)
     [SerializeField] float clapBonusPoint;
 
     [SerializeField] TextMeshProUGUI score_text;
@@ -76,14 +80,24 @@ public class ClapScore : MonoBehaviour
         LastClaps = claps;
     }
 
+    float ClapBonus => Mathf.Min(MaxClapBonus, claps * clapBonusPoint);
+
+    // factor: 정의로 근처 배수 × 같은 수법 반복 페널티. 정의로가 구하면 0이라 점수가 없다.
     public void CalculateScore(int audience, float factor)
     {
-        PlayerInfo.score += audience * BASE_APPLAUSE * performanceScore + clapBonusPoint * claps * factor;
+        PlayerInfo.score += Mathf.Round(audience * BASE_APPLAUSE * performanceScore * (1 + ClapBonus) * factor);
 
         // 박수 유도 창이 없는 바나나 구출에 이전 판정·박수 수가 남지 않게 비운다.
         claps = 0;
         performanceScore = 1;
 
+        UpdateUI();
+    }
+
+    // 바나나 연쇄 충돌 콤보처럼 관객과 상관없이 바로 더하는 박수
+    public void AddPoints(int points)
+    {
+        PlayerInfo.score += points;
         UpdateUI();
     }
 
@@ -103,6 +117,6 @@ public class ClapScore : MonoBehaviour
 
     void OnGUI()
     {
-        if (isClapping) board.Draw(claps, remainingTime / ClapSeconds);
+        if (isClapping) board.Draw(claps, remainingTime / ClapSeconds, ClapBonus);
     }
 }

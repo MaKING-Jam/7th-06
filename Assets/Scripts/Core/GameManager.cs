@@ -1,7 +1,6 @@
 using System;
 using MakingJam.NPC;
 using MakingJam.Player;
-using UnityEditor.Experimental.GraphView;
 using UnityEngine;
 
 namespace MakingJam.Core
@@ -11,7 +10,7 @@ namespace MakingJam.Core
     // 게임이 끝난 이유: 세 라운드 통과 / 라운드 박수 1,000 미달 / 세 번 들킴
     public enum GameOutcome { Cleared, RoundFailed, Caught }
 
-    public sealed class GameManager : MonoBehaviour
+    public sealed partial class GameManager : MonoBehaviour
     {
         [SerializeField] PlayerController player;
         [SerializeField, Min(1)] float morningSeconds = 180;
@@ -19,6 +18,7 @@ namespace MakingJam.Core
         [SerializeField, Min(1)] float nightSeconds = 180;
 
         [SerializeField] EndingScene ending;
+        public EndingScene Ending => ending;
 
         public GameState State { get; private set; }
         public Round CurrentRound { get; private set; }
@@ -26,7 +26,13 @@ namespace MakingJam.Core
         public GameOutcome Outcome { get; private set; }
         // 끝난 라운드에서 모은 박수 (종료 화면 표시용)
         public int LastRoundScore { get; private set; }
+        // 일반 모드 엔딩 등급. 세 라운드를 마치지 못했거나 챌린지 모드면 None.
+        public EndingRank Rank { get; private set; }
+        // 새 라운드(새 판) 시작: 받는 쪽에서 사고·증거·쿨타임 등을 초기화한다.
+        // 챌린지 모드에서는 시작할 때 한 번만 보내고, 이후 시간대가 바뀔 때는 보내지 않는다.
         public event Action<Round> RoundStarted;
+        // 배경·조명·BGM처럼 시간대에 따라 바뀌는 환경만 바꾼다. 두 모드 모두 보내며 플레이 상태는 건드리지 않는다.
+        public event Action<Round> TimeOfDayChanged;
         public event Action GameEnded;
 
         Vector2 spawn;
@@ -37,19 +43,26 @@ namespace MakingJam.Core
         void Awake()
         {
             spawn = player.transform.position;
+            CurrentMode = GameMode.Normal;
             gameObject.AddComponent<GameAudio>();
             cutscene = gameObject.AddComponent<RoundCutscene>();
+            gameObject.AddComponent<ChallengeRun>();
             player.SetGameLocked(true);
         }
 
-        public void StartGame()
+        public void StartGame() => StartGame(GameMode.Normal);
+
+        public void StartGame(GameMode mode)
         {
             if (State == GameState.Playing) return;
             player.GetComponent<Rigidbody2D>().position = spawn;
             State = GameState.Playing;
+            Mode = CurrentMode = mode;
+            Rank = EndingRank.None;
             PlayerInfo.Reset();
 
-            BeginRound(Round.Morning, morningSeconds);
+            if (mode == GameMode.Challenge) BeginChallenge();
+            else BeginRound(Round.Morning, morningSeconds);
         }
 
         // passedScore: 지난 라운드에서 넘긴 박수. 라운드 카드에 "1,000 돌파" 도장으로 보여 준다.
@@ -61,6 +74,7 @@ namespace MakingJam.Core
             player.SetGameLocked(true);
             cutscene.Show(round, passedScore);
             RoundStarted?.Invoke(round);
+            TimeOfDayChanged?.Invoke(round);
         }
 
         void Update()
@@ -70,6 +84,11 @@ namespace MakingJam.Core
             {
                 cutscene.Tick();
                 if (!cutscene.Active) player.SetGameLocked(false);
+                return;
+            }
+            if (Mode == GameMode.Challenge)
+            {
+                TickChallenge();
                 return;
             }
             RemainingSeconds -= Time.deltaTime;
@@ -106,30 +125,27 @@ namespace MakingJam.Core
         {
             if (State != GameState.Playing) return;
             Outcome = outcome;
+            if (Mode == GameMode.Normal)
+            {
+                Rank = EndingRanks.Of(outcome, PlayerInfo.score);
+                if (Rank == EndingRank.S) GameRecords.UnlockChallenge();
+            }
             cutscene.Stop();
             State = GameState.Finished;
             RemainingSeconds = 0;
             player.SetGameLocked(true);
             GameEnded?.Invoke();
 
-            int ending_id = GetGrade();
-
-            ending.ShowEnding(ending_id);
+            // 챌린지 모드는 S/A/B 엔딩 대신 전용 결과 화면(ChallengeResultView)을 쓴다.
+            if (Mode == GameMode.Normal && ending) ending.ShowEnding(GetGrade(), npc ? npc.Strikes : 0);
         }
 
-        public int GetGrade()
+        // 엔딩 패널 번호: 0~2 S·A·B급, 3 라운드 실패(평범한 시민), 4~6 아침·낮·밤에 세 번 들켜 검거
+        public int GetGrade() => Outcome switch
         {
-            if (npc.Strikes >= 3)
-            {
-                if (CurrentRound == Round.Morning) return 4;
-                else if (CurrentRound == Round.Afternoon) return 5;
-                else return 6;
-            }
-            if (State != GameState.Finished || Outcome == GameOutcome.RoundFailed) return 3;
-
-            if (PlayerInfo.score >= 6000) return 0;
-            else if (PlayerInfo.score >= 5000) return 1;
-            else return 2;
-        }
+            GameOutcome.Caught => 4 + (int)CurrentRound,
+            GameOutcome.Cleared => Rank == EndingRank.S ? 0 : Rank == EndingRank.A ? 1 : 2,
+            _ => 3,
+        };
     }
 }

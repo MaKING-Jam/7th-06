@@ -11,6 +11,7 @@ namespace MakingJam.Editor
         public static void Build()
         {
             NPC.NpcLogicChecks.Run();
+            ChallengeLogicChecks.Run();
             var output = Path.GetFullPath("Builds/Itch");
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {

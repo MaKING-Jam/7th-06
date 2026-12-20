@@ -29,7 +29,8 @@ namespace MakingJam.Player
         bool manual;
         int selected;
 
-        public static void Create(GameManager manager, Font typeface, bool showTitle = false)
+        // startChallenge: 홈 화면 챌린지 버튼·히든 루트가 부른다. 씬을 새로 불러 챌린지를 처음부터 시작한다.
+        public static void Create(GameManager manager, Font typeface, bool showTitle = false, System.Action startChallenge = null)
         {
             var root = new GameObject("Opening & Title", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             var canvas = root.GetComponent<Canvas>();
@@ -42,6 +43,7 @@ namespace MakingJam.Player
             var screen = root.AddComponent<OpeningScreen>();
             screen.game = manager;
             screen.font = typeface;
+            screen.startChallenge = startChallenge;
             screen.Build(showTitle);
         }
 
@@ -151,8 +153,18 @@ namespace MakingJam.Player
             var shadow = logo.gameObject.AddComponent<Shadow>();
             shadow.effectDistance = new Vector2(0, -8);
             shadow.effectColor = new Color(0, 0, 0, .25f);
-            MenuButton("게임 시작", new Rect(415, 596, 216, 62), Yellow, StartPlay);
-            MenuButton("게임 방법", new Rect(649, 596, 216, 62), Paper, OpenGuide);
+            // 일반 모드 S급을 한 번이라도 달성했으면 챌린지 버튼을 함께 놓는다(히든 루트 진입은 해금하지 않음).
+            if (GameRecords.ChallengeUnlocked && startChallenge != null)
+            {
+                MenuButton("게임 시작", new Rect(298, 596, 216, 62), Yellow, StartPlay);
+                MenuButton("게임 방법", new Rect(532, 596, 216, 62), Paper, OpenGuide);
+                MenuButton(ChallengeMode.DisplayName, new Rect(766, 596, 216, 62), Coral, StartChallengeFromMenu);
+            }
+            else
+            {
+                MenuButton("게임 시작", new Rect(415, 596, 216, 62), Yellow, StartPlay);
+                MenuButton("게임 방법", new Rect(649, 596, 216, 62), Paper, OpenGuide);
+            }
             MenuButton("오프닝 다시 보기", new Rect(547, 668, 186, 32), Paper, Replay);
             if (showTitle) ShowTitle();
             else Replay();
@@ -191,8 +203,17 @@ namespace MakingJam.Player
             colors.disabledColor = new Color32(213, 214, 220, 255);
             button.colors = colors;
             button.interactable = action != null;
-            if (action != null) button.onClick.AddListener(() => { MakingJam.Core.GameAudio.Play("s52_button_1"); action(); });
+            if (action != null) button.onClick.AddListener(() =>
+            {
+                // 클릭한 버튼이 선택된 채 남으면 Space(박수)가 그 버튼을 다시 누른다.
+                if (UnityEngine.EventSystems.EventSystem.current)
+                    UnityEngine.EventSystems.EventSystem.current.SetSelectedGameObject(null);
+                MakingJam.Core.GameAudio.Play("s52_button_1");
+                action();
+            });
         }
+
+        void StartChallengeFromMenu() => AskChallenge();
 
         void StartPlay()
         {
@@ -202,6 +223,7 @@ namespace MakingJam.Player
 
         void Replay()
         {
+            ResetSecret();
             elapsed = wheelReady = 0;
             manual = false;
             selected = 0;
@@ -236,6 +258,7 @@ namespace MakingJam.Player
             if (menu.gameObject.activeSelf)
             {
                 AnimateLogo();
+                UpdateSecret(Mathf.Min(.05f, Time.unscaledDeltaTime));
                 return;
             }
 

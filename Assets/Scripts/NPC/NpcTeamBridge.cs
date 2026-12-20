@@ -115,9 +115,12 @@ namespace MakingJam.NPC
             player.BananaRequested += OnBanana;
             megaphone.Used += Call;
             game.RoundStarted += OnRound;
+            game.ChallengeTimeAdvanced += OnChallengeTime;
             game.GameEnded += StopRound;
             director.enabled = Playing;
             if (Playing) OnRound(game.CurrentRound);
+            // 챌린지 모드가 NPC 연결보다 먼저 시작됐으면 첫 시간대 안내를 여기서 띄운다.
+            if (Playing && game.Mode == GameMode.Challenge) OnChallengeTime(game.CurrentRound, game.Day);
         }
 
         void OnDestroy()
@@ -126,7 +129,12 @@ namespace MakingJam.NPC
             if (nightMask) Destroy(nightMask);
             if (bananaIcon) Destroy(bananaIcon);
             if (ringSprite) { Destroy(ringSprite.texture); Destroy(ringSprite); }
-            if (game) { game.RoundStarted -= OnRound; game.GameEnded -= StopRound; }
+            if (game)
+            {
+                game.RoundStarted -= OnRound;
+                game.ChallengeTimeAdvanced -= OnChallengeTime;
+                game.GameEnded -= StopRound;
+            }
             if (player) player.BananaRequested -= OnBanana;
             if (megaphone) megaphone.Used -= Call;
         }
@@ -223,7 +231,7 @@ namespace MakingJam.NPC
             // 들킴이 찍힌 사건의 증거는 바로 사라진다.
             if (quest.HasValue && slots[(int)quest.Value].Phase == Phase.Evidence) ClearEvidence(quest.Value);
             CancelActions();
-            if (Strikes >= 3) game.EndGame();
+            if (Strikes >= ChallengeMode.MaxStrikes) game.EndGame();
         }
 
         // 들킨 사고로 받은 박수는 0점 (프로토타입 규칙)

@@ -199,6 +199,9 @@ namespace MakingJam.NPC
             Facing = Vector2.down;
             Velocity = Vector2.zero;
             Entering = true;
+            // 챌린지 모드에서 밤에 나갔던 낮 주민이 다음 날 다시 들어온다.
+            Departing = false;
+            ExitAlpha = 1;
         }
 
         public bool Departing { get; private set; }

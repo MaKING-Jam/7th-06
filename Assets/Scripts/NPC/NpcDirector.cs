@@ -193,6 +193,7 @@ namespace MakingJam.NPC
             if (dt <= 0 || Frozen) return;
             Now += dt;
             StepDepartures(dt);
+            if (leavingExtras.Count > 0) ReleaseLeavingExtras();
             TickIncidents();
             TickBanana(dt);
             if (HasOfficer) StepOfficer(dt);

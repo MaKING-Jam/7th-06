@@ -56,8 +56,10 @@ namespace MakingJam.NPC
             Slice(frames, new Rect(735, 144, 200, 71), new Rect(center - 100, Top + 81, 200, 71));
             HudLabel(new Rect(center - 1, Top, 86, 82), Times[index], 34,
                 game.CurrentRound == Round.Night ? Gold : Navy, true);
+            // 챌린지 모드: 남은 시간 대신 전체 경과 시간
             int time = Mathf.Max(0, Mathf.CeilToInt(game.RemainingSeconds));
-            HudLabel(new Rect(center - 11, Top + 96, 90, 48), $"{time / 60}:{time % 60:00}", 30, Navy);
+            string clock = game.Mode == GameMode.Challenge ? GameManager.Clock(game.ElapsedSeconds) : $"{time / 60}:{time % 60:00}";
+            HudLabel(new Rect(center - 11, Top + 96, 90, 48), clock, game.Mode == GameMode.Challenge && clock.Length > 5 ? 24 : 30, Navy);
         }
 
         void DrawLocation(float right)

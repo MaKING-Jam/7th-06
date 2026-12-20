@@ -1,83 +1,53 @@
-using System.Collections;
-using TMPro;
+using MakingJam.Ending;
 using UnityEngine;
+using UnityEngine.Serialization;
 
+// 일반 모드 엔딩 화면. GameManager.GetGrade()의 번호로 패널 하나를 켜고,
+// 그 위에 엔딩별 그림(EndingDecor)과 아래 바(EndingDock·EndingButtons)를 얹고 효과음(EndingSound)을 울린다.
 public class EndingScene : MonoBehaviour
 {
     [SerializeField] GameObject[] panels;
+    // 엔딩 아래 남색 바. 예전에는 점수 글자만 담던 패널이라 직렬화 이름과 타입을 이어받는다.
+    [SerializeField, FormerlySerializedAs("text_score")] GameObject dock;
 
-    [SerializeField] GameObject text_score;
+    EndingDock score;
+    EndingButtons buttons;
+    EndingSound sound;
 
-    static readonly string[] Jingles =
+    public void Bind(EndingActions actions)
     {
-        "jingle_ending_s", "jingle_ending_a", "jingle_ending_b_full",
-        "freesound_community-wah-wah-sad-trombone-6347",
-        "breakzstudios-breaking-news-intro-logo-314320"
-    };
+        Build();
+        buttons.Bind(actions);
+    }
 
-    AudioSource audioPlayer;
-
-    public void ShowEnding(int id)
+    public void ShowEnding(int id, int strikes)
     {
+        if (id < 0 || id >= panels.Length) return;
+        Build();
         HideEnding();
+        EndingDecor.Apply(panels[id], EndingStory.Of(id));
         panels[id].SetActive(true);
-        text_score.SetActive(true);
-        if (!audioPlayer)
-        {
-            audioPlayer = gameObject.AddComponent<AudioSource>();
-            audioPlayer.playOnAwake = false;
-        }
-        StartCoroutine(PlayResult(id, (int)PlayerInfo.score));
+        dock.SetActive(true);
+        // 바는 패널보다 뒤에 그려야 위에 보인다.
+        dock.transform.SetAsLastSibling();
+        score.Show((int)PlayerInfo.score, strikes);
+        buttons.Show(id == EndingStory.RankS);
+        sound.Play(id, (int)PlayerInfo.score);
     }
-
-    void PlayClip(string name, float volume)
-    {
-        var clip = Resources.Load<AudioClip>("GameAudio/" + name);
-        if (clip) audioPlayer.PlayOneShot(clip, volume);
-    }
-
-    IEnumerator PlayResult(int id, int score)
-    {
-        var label = text_score.GetComponentInChildren<TextMeshProUGUI>();
-        bool ranked = id < 3;
-        // All three time-of-day news panels share a single intro.
-        if (!ranked) PlayClip(Jingles[Mathf.Min(id, 4)], .29f);
-        if (score > 0)
-        {
-            PlayClip("s51_tally_1", .14f);
-            const float duration = 1.5f;
-            for (float t = 0; t < duration; t += Time.unscaledDeltaTime)
-            {
-                label.text = Mathf.FloorToInt(score * (t / duration)).ToString();
-                yield return null;
-            }
-        }
-        label.text = score.ToString();
-        if (ranked)
-        {
-            PlayClip("s51_tally_2", .22f);
-            yield return new WaitForSecondsRealtime(.25f);
-            PlayClip(Jingles[id], .3f);
-        }
-        else if (id >= 4)
-        {
-            yield return new WaitForSecondsRealtime(score > 0 ? 1f : 2.5f);
-            PlayClip("gaurav_sinha-camera-burst-shutter-sound-fujifilm-xt30ii-258413", .28f);
-        }
-    }
-
-    void StopResult()
-    {
-        StopAllCoroutines();
-        if (audioPlayer) audioPlayer.Stop();
-    }
-
-    void OnDisable() => StopResult();
 
     public void HideEnding()
     {
-        StopResult();
+        if (sound) sound.Stop();
         foreach (var panel in panels) panel.SetActive(false);
-        text_score.SetActive(false);
+        if (dock) dock.SetActive(false);
+    }
+
+    void Build()
+    {
+        if (score) return;
+        var bar = (RectTransform)dock.transform;
+        score = EndingDock.Build(bar);
+        buttons = EndingButtons.Build(bar);
+        sound = EndingSound.Attach(gameObject);
     }
 }

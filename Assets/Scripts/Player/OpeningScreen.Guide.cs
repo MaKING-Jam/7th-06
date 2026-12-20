@@ -45,6 +45,7 @@ namespace MakingJam.Player
 
         void OpenGuide()
         {
+            ResetSecret();
             menu.gameObject.SetActive(false);
             ShowSheet(1);
         }

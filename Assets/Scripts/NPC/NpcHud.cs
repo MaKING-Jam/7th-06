@@ -1,3 +1,4 @@
+using MakingJam.Core;
 using UnityEngine;
 
 namespace MakingJam.NPC
@@ -332,7 +333,9 @@ namespace MakingJam.NPC
             {
                 if (!Playing)
                 {
-                    if (Strikes >= 3) Note(Width / 2, 163, "들킴 3회 · 자작극이 발각됐습니다!", Tone.Warn, 460, 16);
+                    // 챌린지 모드는 결과 카드에 같은 내용을 보여 준다.
+                    if (Strikes >= 3 && game.Mode != GameMode.Challenge)
+                        Note(Width / 2, 163, "들킴 3회 · 자작극이 발각됐습니다!", Tone.Warn, 460, 16);
                     return;
                 }
                 var cam = Camera.main;
@@ -349,6 +352,7 @@ namespace MakingJam.NPC
                 DrawAction(cam, target);
                 DrawCornerMap();
                 DrawPlayHud();
+                DrawChallengeHud();
                 if (Event.current.type != EventType.Repaint) return;
                 bool observed = director.ObserverCount > 0 && !director.Frozen;
                 if (observed)

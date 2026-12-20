@@ -14,13 +14,13 @@ namespace MakingJam.Core
         void OnEnable()
         {
             map = GetComponent<SpriteRenderer>();
-            game.RoundStarted += Show;
+            game.TimeOfDayChanged += Show;
             Show(game.CurrentRound);
         }
 
         void OnDisable()
         {
-            if (game) game.RoundStarted -= Show;
+            if (game) game.TimeOfDayChanged -= Show;
         }
 
         void Show(Round round)

@@ -29,20 +29,24 @@ namespace MakingJam.Core
             music.loop = true;
             music.volume = .24f;
             game.RoundStarted += BeginRound;
+            game.TimeOfDayChanged += PlayMusic;
             game.GameEnded += StopPlayback;
-            BeginRound(game.CurrentRound);
+            PlayMusic(game.CurrentRound);
         }
 
         void OnDestroy()
         {
             if (active == this) active = null;
             game.RoundStarted -= BeginRound;
+            game.TimeOfDayChanged -= PlayMusic;
             game.GameEnded -= StopPlayback;
         }
 
-        void BeginRound(Round round)
+        // 새 라운드에만 남은 환호를 끊는다. 챌린지 모드의 시간대 변경에서는 박수가 이어진다.
+        void BeginRound(Round round) => applause.Stop();
+
+        void PlayMusic(Round round)
         {
-            applause.Stop();
             string track = round == Round.Night ? "s04_night" :
                 round == Round.Afternoon ? "s04_day" : "s02_sneak";
             if (music.clip && music.clip.name == track && music.isPlaying) return;

@@ -21,7 +21,7 @@ namespace MakingJam.Core
         AudioSource ambience;
         Texture2D picture;
         GUIStyle label;
-        int index;
+        int index, passedScore = -1;
         GameAudio gameAudio;
         float elapsed, savedScale, savedVolume;
         public bool Active { get; private set; }
@@ -33,9 +33,12 @@ namespace MakingJam.Core
             ambience.playOnAwake = false;
         }
 
-        public void Show(Round round)
+        // passedScore >= 0이면 지난 라운드를 박수 1,000 이상으로 통과했다는 도장을 함께 찍는다.
+        public void Show(Round round, int passedScore = -1)
         {
             index = (int)round;
+            this.passedScore = passedScore;
+            if (passedScore >= 0) GameAudio.Play("s31_judge_1", .5f);
             picture = Resources.Load<Texture2D>("RoundCuts/" + Images[index]);
             ambience.clip = Resources.Load<AudioClip>("RoundCuts/" + Sounds[index]);
             ambience.volume = 0;
@@ -99,6 +102,8 @@ namespace MakingJam.Core
                     ScaleMode.StretchToFill, true, 0, new Color32(17, 17, 17, 255), 0, 10);
                 DrawText(new Rect(x, 60, 430, 76), "ROUND 0" + (index + 1), 58, new Color32(255, 210, 63, 255));
                 DrawText(new Rect(x, 128, 430, 52), Titles[index], 34, Color.white);
+                GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
+                if (passedScore >= 0) DrawPassStamp(width, alpha);
             }
             finally
             {
@@ -106,6 +111,26 @@ namespace MakingJam.Core
                 GUI.color = tint;
                 GUI.depth = depth;
             }
+        }
+
+        // "라운드 통과! 박수 1,240 / 1,000 돌파" 도장: 라운드 카드가 뜬 뒤 톡 찍힌다.
+        void DrawPassStamp(float width, float alpha)
+        {
+            float t = Mathf.Clamp01((elapsed - .35f) / .3f);
+            if (t <= 0) return;
+            float pop = 1 + .6f * Mathf.Pow(1 - t, 2);
+            var center = new Vector2(width / 2, 430);
+            GUIUtility.ScaleAroundPivot(Vector2.one * pop, center);
+            GUIUtility.RotateAroundPivot(-4f, center);
+            GUI.color = new Color(1, 1, 1, alpha * t);
+            var box = new Rect(center.x - 290, center.y - 70, 580, 140);
+            GUI.DrawTexture(box, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0,
+                new Color32(17, 17, 17, 255), 0, 18);
+            GUI.DrawTexture(new Rect(box.x + 8, box.y + 8, box.width - 16, box.height - 16), Texture2D.whiteTexture,
+                ScaleMode.StretchToFill, true, 0, new Color32(255, 210, 63, 255), 0, 12);
+            DrawText(new Rect(box.x, box.y + 12, box.width, 66), "라운드 통과!", 50, new Color32(17, 17, 17, 255));
+            DrawText(new Rect(box.x, box.y + 78, box.width, 44),
+                $"박수 {passedScore:N0} / 1,000 돌파", 28, new Color32(17, 17, 17, 255));
         }
 
         void DrawText(Rect area, string text, int size, Color color)

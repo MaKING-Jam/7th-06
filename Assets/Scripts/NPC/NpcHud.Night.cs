@@ -12,8 +12,6 @@ namespace MakingJam.NPC
             (point - (Vector2)player.transform.position).sqrMagnitude < SightRadius * SightRadius;
 
         // 같은 월드 반경을 게임 화면과 미니맵에 투영한다. 밖은 윤곽만 남긴다.
-        UnityEngine.UI.RawImage rescueShade;
-
         Rect NightUV(Rect area, Vector2 center, Vector2 radius)
         {
             if (!nightMask)
@@ -45,41 +43,5 @@ namespace MakingJam.NPC
 
         static Vector2 SightSize(Camera cam) =>
             new Vector2(Width / cam.aspect, Height) * (SightRadius / (2 * cam.orthographicSize));
-
-        // IMGUI는 캔버스 위에 그려지므로 구출 중에는 패널 뒤에서 같은 야간 마스크를 사용한다.
-        void LateUpdate()
-        {
-            bool active = Playing && Night && solving.HasValue && solving != NpcQuest.Banana;
-            if (!active)
-            {
-                if (rescueShade && rescueShade.enabled) rescueShade.enabled = false;
-                return;
-            }
-            var cam = Camera.main;
-            if (!cam) return;
-            if (!rescueShade)
-            {
-                var canvas = GameObject.Find("MiniGameCanvas");
-                if (!canvas) return;
-                var layer = new GameObject("Night Background", typeof(RectTransform), typeof(UnityEngine.UI.RawImage));
-                rescueShade = layer.GetComponent<UnityEngine.UI.RawImage>();
-                rescueShade.raycastTarget = false;
-                var rect = rescueShade.rectTransform;
-                rect.SetParent(canvas.transform, false);
-                rect.SetAsFirstSibling();
-                rect.anchorMin = Vector2.zero;
-                rect.anchorMax = Vector2.one;
-                rect.offsetMin = rect.offsetMax = Vector2.zero;
-            }
-            rescueShade.uvRect = NightUV(new Rect(0, 0, Width, Height),
-                ScreenPoint(cam, player.transform.position), SightSize(cam));
-            rescueShade.texture = nightMask;
-            rescueShade.enabled = true;
-        }
-
-        void OnDisable()
-        {
-            if (rescueShade) rescueShade.enabled = false;
-        }
     }
 }

@@ -12,9 +12,9 @@ namespace MakingJam.Core
     public sealed class GameManager : MonoBehaviour
     {
         [SerializeField] PlayerController player;
-        [SerializeField, Min(1)] float morningSeconds = 60;
-        [SerializeField, Min(1)] float afternoonSeconds = 60;
-        [SerializeField, Min(1)] float nightSeconds = 60;
+        [SerializeField, Min(1)] float morningSeconds = 180;
+        [SerializeField, Min(1)] float afternoonSeconds = 180;
+        [SerializeField, Min(1)] float nightSeconds = 180;
 
         public GameState State { get; private set; }
         public Round CurrentRound { get; private set; }

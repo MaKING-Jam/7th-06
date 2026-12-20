@@ -31,6 +31,8 @@ namespace MakingJam.NPC
         public event Action<bool> InstallationChanged;
         public event Action<NpcIncident> OfficerArrived;
         public event Action<NpcIncident> IncidentStarted;
+        // 주민이 의심 100에 닿아 신고하러 가기 시작할 때
+        public event Action<NpcAgent> WitnessStarted;
         public event Action<NpcIncident> IncidentExpired;
         public event Action<NpcQuest> EvidenceFound;
         public int ObserverCount { get; private set; }
@@ -364,10 +366,17 @@ namespace MakingJam.NPC
                 {
                     // 증거 치우기를 여러 명이 봤으면 먼저 본 한 명만 신고하러 간다.
                     if (attempt.Cleanup && HasReporter(attempt)) resident.Brain.ForgetReport();
-                    else resident.Witnessed = attempt;
+                    else
+                    {
+                        resident.Witnessed = attempt;
+                        WitnessStarted?.Invoke(resident);
+                    }
                 }
                 else if (hearing && resident.Brain.RaiseSuspicion(hornRate * Mathf.Min(dt, remaining)))
+                {
                     resident.Witnessed = hornAttempt;
+                    WitnessStarted?.Invoke(resident);
+                }
                 if (!reporter && resident.Brain.IsWitness) reporter = resident;
                 if (result == NpcSignal.Report) Notify(resident, resident.Witnessed);
                 else if (result == NpcSignal.Stopped) OnSlipStopped(resident);

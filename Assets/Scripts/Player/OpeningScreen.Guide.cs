@@ -9,7 +9,7 @@ namespace MakingJam.Player
         static readonly Color Navy = new Color32(26, 42, 78, 255);
         static readonly Color Red = new Color32(209, 55, 48, 255);
         static readonly Color Gray = new Color32(212, 206, 192, 255);
-        static readonly KeyCode[] MoveKeys = { KeyCode.W, KeyCode.A, KeyCode.S, KeyCode.D };
+        static Sprite arrowSprite;
         static readonly string[] Titles = {
             "나대용이 (자작)영웅이 되도록 도와주세요!",
             "사고 하나로 박수 받는 법", "아무도 안 볼 때 사고를 연출해요!",
@@ -167,14 +167,19 @@ namespace MakingJam.Player
             // 진행 바나 연타 표시가 없는 장은 세 줄만 상자 중심에 맞춘다.
             bool hasIndicator = sheet == 3 || sheet == 4 || sheet == 5;
             float keyY = hasIndicator ? 488 : 505;
-            instruction = Label(guide, "이 키를 눌러 진행하세요", new Rect(875, keyY - 45, 372, 34), 18, Navy);
+            bool moveKeys = key == "WASD";
+            instruction = Label(guide, moveKeys ? "이 키(또는 방향키)를 눌러 진행하세요" : "이 키를 눌러 진행하세요",
+                new Rect(875, keyY - 45, 372, 34), 18, Navy);
             if (key == "SPACE") keys[0] = Keycap(979, keyY, 164, key);
             else
             {
                 const int width = 66, gap = 8;
                 float start = 1061 - (key.Length * (width + gap) - gap) / 2f;
                 for (int i = 0; i < key.Length; i++)
+                {
                     keys[i] = Keycap(start + i * (width + gap), keyY, width, key[i].ToString());
+                    if (moveKeys) KeyArrow(keys[i].transform.parent, width, MoveInput.ArrowDegrees[i]);
+                }
             }
             Label(guide, prompt, new Rect(875, keyY + 70, 372, 44), 22, Ink);
             if (sheet == 4)
@@ -206,6 +211,21 @@ namespace MakingJam.Player
             var face = Box(parent, new Rect(4, 4, width - 8, 53), Color.white, true);
             Label(parent, text, new Rect(0, 0, width, 58), 25, Navy);
             return face;
+        }
+
+        // 이동 키캡 아래쪽에 작은 방향 화살표를 붙인다(방향키로도 된다는 표시). 글자는 살짝 위로 올린다.
+        void KeyArrow(Transform keycap, float width, float degrees)
+        {
+            var letter = keycap.GetComponentInChildren<Text>();
+            if (letter) letter.rectTransform.anchoredPosition += new Vector2(0, 6);
+            if (!arrowSprite)
+            {
+                var texture = MinigameTextures.Arrow;
+                arrowSprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(.5f, .5f));
+            }
+            var arrow = Box(keycap, new Rect(width / 2 - 7, 40, 14, 14), Navy);
+            arrow.sprite = arrowSprite;
+            arrow.rectTransform.localEulerAngles = new Vector3(0, 0, -degrees);
         }
 
         void ShowKey(int index, bool active)
@@ -306,10 +326,7 @@ namespace MakingJam.Player
             switch (sheet)
             {
                 case 3: return Input.GetKeyDown(KeyCode.E);
-                case 6:
-                    foreach (var key in MoveKeys)
-                        if (Input.GetKeyDown(key)) return true;
-                    return false;
+                case 6: return MoveInput.PressedIndex() >= 0;
                 case 7: return Input.GetKeyDown(KeyCode.Q);
                 default: return Input.GetKeyDown(KeyCode.Space);
             }
@@ -363,8 +380,8 @@ namespace MakingJam.Player
                     progress = presses / 5f;
                     break;
                 case 6:
-                    for (int i = 0; i < 4; i++)
-                        if (Input.GetKeyDown(MoveKeys[i]))
+                    for (int i = 0; i < MoveInput.Count; i++)
+                        if (MoveInput.Pressed(i))
                         {
                             ShowKey(i, true);
                             moves |= 1 << i;

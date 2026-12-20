@@ -66,7 +66,6 @@ namespace MakingJam.NPC
                 game = panel.game;
                 megaphone = panel.megaphone;
                 clap = panel.clap;
-                clap.npc = this;
             }
             if (!game) game = FindFirstObjectByType<GameManager>();
             if (!megaphone) megaphone = FindFirstObjectByType<Megaphone>();
@@ -90,7 +89,7 @@ namespace MakingJam.NPC
                 install.Finish = ok => FinishPlacement(quest, trap.transform.position, ok);
                 trap.TryCatchResident = actor => TryCatch(index, actor);
                 solve.CanStart = () => StartRescue(quest);
-                solve.Finished = (id, ok) => Finish(quest, ok!="Miss" ? Outcome.Player : Outcome.Miss);
+                solve.Finished = (id, ok) => Finish(quest, ok != RescueResult.Miss ? Outcome.Player : Outcome.Miss);
             }
             director.QuestStopReached += OnVisit;
             director.TrapTriggered += OnBananaHit;
@@ -99,6 +98,7 @@ namespace MakingJam.NPC
             director.OfficerArrived += OnArrival;
             director.EvidenceFound += OnEvidenceFound;
             director.Detected += OnDetected;
+            director.WitnessStarted += OnWitness;
             director.ComboScored += OnCombo;
             director.InstallationChanged += player.SetInstalling;
             director.AlertRaised += Show;
@@ -183,6 +183,7 @@ namespace MakingJam.NPC
             Strikes++;
             GameAudio.Play("s45_caught_1");
             StrikeChanged?.Invoke(Strikes);
+            CutIn.Show(CutIn.Kind.Caught, null, $"들킴 {Strikes} / 3");
             // 들킴이 찍힌 사건의 증거는 바로 사라진다.
             if (quest.HasValue && slots[(int)quest.Value].Phase == Phase.Evidence) ClearEvidence(quest.Value);
             CancelActions();
@@ -354,6 +355,7 @@ namespace MakingJam.NPC
             if (incident.Quest == NpcQuest.Ladder) GameAudio.Play("dragon-studio-door-opening-397990");
             slot.Site = incident.Position;
             Show($"{DeviceNames[(int)incident.Quest]} 사고! Space로 구출");
+            CutIn.Show(CutIn.Kind.Accident, incident.Quest);
         }
 
         bool StartRescue(NpcQuest quest)
@@ -391,6 +393,7 @@ namespace MakingJam.NPC
             var incident = slot.Incident;
             if (slot.Phase != Phase.Incident || incident == null || incident.Resolved) return;
             int audience = incident.Audience;
+            if (result == Outcome.Player) CheerAudience(incident, quest == NpcQuest.Banana ? 0 : clap.LastClaps);
             // 정의로 근처 배수: 구출한 순간 정의로와 220px 안 ×2, 450px 안 ×1.5
             float near = director.NearOfficerMultiplier(player ? (Vector2)player.transform.position : incident.Position);
             float factor = result == Outcome.Officer ? 0 : near * slot.Repeat;
@@ -473,11 +476,9 @@ namespace MakingJam.NPC
             return best;
         }
 
-        float TimingPosition => Mathf.PingPong((Time.time - startedAt) * 1.8f, 1);
-
         void Update()
         {
-            if (!Playing) return;
+            if (!Playing || CutIn.Active) return;
             if (!Input.GetKey(KeyCode.Space)) waitForSpaceRelease = false;
             ExpireEvidence();
             UpdateViews();
@@ -488,9 +489,13 @@ namespace MakingJam.NPC
             }
             if (timing)
             {
-                if (Time.time - startedAt > 4) Finish(NpcQuest.Banana, Outcome.Miss);
+                if (Time.time - startedAt > TimingSeconds) Finish(NpcQuest.Banana, Outcome.Miss);
                 else if (Input.GetKeyDown(KeyCode.Space))
-                    Finish(NpcQuest.Banana, Mathf.Abs(TimingPosition - .5f) <= .14f ? Outcome.Player : Outcome.Miss);
+                {
+                    float off = Mathf.Abs(TimingPosition - .5f);
+                    Finish(NpcQuest.Banana, off <= TimingGood ? Outcome.Player : Outcome.Miss);
+                    if (off <= TimingPerfect) CutIn.Show(CutIn.Kind.Perfect, NpcQuest.Banana);
+                }
                 return;
             }
             if (solving.HasValue) return;

@@ -7007,11 +7007,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   player: {fileID: 1160594461}
-  morningSeconds: 60
-  afternoonSeconds: 60
-  nightSeconds: 60
-  ending: {fileID: 983722625}
-  npc: {fileID: 0}
+  morningSeconds: 180
+  afternoonSeconds: 180
+  nightSeconds: 180
 --- !u!4 &1037956350
 Transform:
   m_ObjectHideFlags: 0

@@ -201,6 +201,18 @@ namespace MakingJam.NPC
             Entering = true;
         }
 
+        public bool Departing { get; private set; }
+        public float ExitAlpha { get; private set; } = 1;
+        float exitTime;
+
+        public void LeaveThroughDoor()
+        {
+            ExitAlpha = EntryAlpha;
+            ResetObservation();
+            Departing = true;
+            exitTime = 0;
+        }
+
         public void SyncPosition(Vector2 point) => Position = point;
 
         public void BeginAction() => alerted = false;
@@ -276,6 +288,16 @@ namespace MakingJam.NPC
 
         NpcSignal Advance(float dt, bool visible, float gain, Vector2 officerPosition, float decay, float pause, Vector2 playerPosition)
         {
+            if (Departing)
+            {
+                var door = doorway + Vector2.up * EntryDistance;
+                Move(door, GatherSpeed * dt, .04f);
+                exitTime += dt;
+                // 문 앞에서 서서히 숨긴다. 경로가 막힌 경우에도 화면에 영구히 남지 않는다.
+                if (Vector2.Distance(Position, door) <= .48f || exitTime >= 16f)
+                    ExitAlpha = Mathf.Max(0, ExitAlpha - dt / .35f);
+                return NpcSignal.None;
+            }
             if (Entering)
             {
                 if (WaitingToEnter) visible = false;

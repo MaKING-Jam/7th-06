@@ -15,6 +15,7 @@ namespace MakingJam.NPC
             CheckWitness();
             CheckAttention();
             CheckEntrance();
+            CheckDeparture();
             CheckOfficer();
             var visitor = new PatrolBrain(false, Vector2.zero, new[] { Vector2.left * 12 }, 5);
             visitor.SetVisits(new[] { Vector2.right });
@@ -233,6 +234,35 @@ namespace MakingJam.NPC
             Step(actor);
             Step(actor, true, true);
             Require(actor.SeesPlayer && actor.Suspicion == 10, "visible newcomer can observe");
+        }
+
+        static void CheckDeparture()
+        {
+            var guest = new PatrolBrain(false, Vector2.zero, null, 1) { GatherSpeed = 1.4f };
+            var door = new Vector2(2, 3.5f);
+            guest.EnterFrom(door, 0);
+            var seat = door + Vector2.down * 6;
+            guest.Gather(seat, seat);
+            for (int i = 0; i < 50; i++) Step(guest);
+            Require(guest.IsWatching && guest.EntryAlpha == 1, "arrive before departure");
+            guest.Release(false);
+            guest.LeaveThroughDoor();
+            for (int i = 0; i < 16; i++) Step(guest, true, true);
+            Require(guest.Departing && guest.ExitAlpha == 1 && guest.Position.y < door.y - 3,
+                "still walking after old dismissal time");
+            Require(guest.Velocity.y > 0 && !guest.SeesPlayer && guest.Suspicion == 0,
+                "exit without observing");
+            bool faded = false;
+            for (int i = 0; i < 40; i++)
+            {
+                Step(guest);
+                if (guest.ExitAlpha > 0 && guest.ExitAlpha < 1)
+                {
+                    faded = true;
+                    Require(Vector2.Distance(door, guest.Position) <= .48f, "fade near original door");
+                }
+            }
+            Require(faded && guest.ExitAlpha == 0, "finish gradual departure");
         }
 
         static void CheckWitness()

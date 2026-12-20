@@ -284,9 +284,9 @@ namespace MakingJam.NPC
             if (brain == null) return;
             float ratio = brain.Suspicion / 100f;
             Animate(brain);
-            if (body) body.color = new Color(1, 1, 1, brain.EntryAlpha);
+            if (body) body.color = new Color(1, 1, 1, brain.EntryAlpha * brain.ExitAlpha);
             var tint = agent.IsOfficer ? new Color(0.12f, 0.58f, 1) : Color.Lerp(Color.yellow, Color.red, ratio);
-            cone.enabled = !brain.WaitingToEnter && !brain.Incapacitated && brain.State != NpcState.Witness;
+            cone.enabled = !brain.Departing && !brain.WaitingToEnter && !brain.Incapacitated && brain.State != NpcState.Witness;
             cone.color = new Color(tint.r, tint.g, tint.b, brain.SeesPlayer ? .34f : 0.22f);
             if (!agent.IsOfficer && brain.SeesPlayer && ratio > 0) cone.color = new Color(1, .3f, .2f, .34f);
             cone.transform.right = brain.Facing;

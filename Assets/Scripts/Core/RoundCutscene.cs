@@ -6,7 +6,8 @@ namespace MakingJam.Core
     // 22:00 프로토타입의 1280×720 라운드 카드.
     public sealed class RoundCutscene : MonoBehaviour
     {
-        const float Duration = 2.8f;
+        const float Duration = 2.8f, FadeIn = .35f;
+        public bool FadingIn => Active && elapsed < FadeIn;
         static readonly string[] Images = { "morning", "day", "night" };
         static readonly string[] Sounds = {
             "freesound_community-quiet-town-ambience-31063",
@@ -86,7 +87,7 @@ namespace MakingJam.Core
                 float scale = Screen.height / 720f;
                 float width = Screen.width / scale;
                 GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
-                float alpha = Mathf.Clamp01(Mathf.Min(elapsed / .35f, (Duration - elapsed) / .45f));
+                float alpha = Mathf.Clamp01(Mathf.Min(elapsed / FadeIn, (Duration - elapsed) / .45f));
                 GUI.color = new Color(1, 1, 1, alpha);
                 if (picture) GUI.DrawTexture(new Rect(0, 0, width, 720), picture, ScaleMode.ScaleAndCrop);
                 GUI.DrawTexture(new Rect(0, 656, width, 64), Texture2D.whiteTexture,

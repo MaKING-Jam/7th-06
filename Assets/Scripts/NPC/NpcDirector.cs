@@ -191,6 +191,7 @@ namespace MakingJam.NPC
         {
             if (dt <= 0 || Frozen) return;
             Now += dt;
+            StepDepartures(dt);
             TickIncidents();
             TickBanana(dt);
             if (HasOfficer) StepOfficer(dt);
@@ -249,7 +250,7 @@ namespace MakingJam.NPC
                     Gather(item.Position, NpcTuning.CrowdRadius);
                 }
             }
-            if (guestsLeaveAt > 0 && Now >= guestsLeaveAt) DismissGuests();
+            if (guestsLeaveAt > 0 && Now >= guestsLeaveAt) DismissGuests(walkOut: true);
         }
 
         // ---- 정의로 ----

@@ -41,6 +41,35 @@ namespace MakingJam.NPC
             GUI.DrawTextureWithTexCoords(area, nightMask, uv);
         }
 
+        // 게임 화면의 야간 시야는 UGUI로 깐다. IMGUI로 그리면 박수 점수판 Canvas(정렬 10)까지 덮으므로
+        // 바로 아래 정렬(9)에 두고, 구출 미니게임·HUD(IMGUI)는 그 위에 그려진다.
+        const int ShadeOrder = 9;
+        UnityEngine.UI.RawImage screenShade;
+
+        void LateUpdate()
+        {
+            var cam = Camera.main;
+            bool active = Playing && Night && cam;
+            if (!active)
+            {
+                if (screenShade && screenShade.enabled) screenShade.enabled = false;
+                return;
+            }
+            if (!screenShade)
+            {
+                var layer = new GameObject("Night Shade", typeof(Canvas), typeof(UnityEngine.UI.RawImage));
+                var canvas = layer.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                canvas.sortingOrder = ShadeOrder;
+                screenShade = layer.GetComponent<UnityEngine.UI.RawImage>();
+                screenShade.raycastTarget = false;
+            }
+            screenShade.uvRect = NightUV(new Rect(0, 0, Width, Height),
+                ScreenPoint(cam, player.transform.position), SightSize(cam));
+            screenShade.texture = nightMask;
+            screenShade.enabled = true;
+        }
+
         static Vector2 SightSize(Camera cam) =>
             new Vector2(Width / cam.aspect, Height) * (SightRadius / (2 * cam.orthographicSize));
     }

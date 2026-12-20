@@ -62,7 +62,7 @@ public class ClapScore : MonoBehaviour
         if (remainingTime <= 0 || CutIn.Active || !Input.GetKeyDown(KeyCode.Space)) return;
         claps++;
         board.Clap();
-        MakingJam.Core.GameAudio.Play("s33_clap_" + Random.Range(1, 5), .45f);
+        MakingJam.Core.GameAudio.Play("s33_clap_1", .45f);
     }
 
     public void StartClap(string result)

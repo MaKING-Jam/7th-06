@@ -33,6 +33,7 @@
 | 연쇄 충돌 1~8단계 | `Assets/Resources/GameAudio` | 팀 제공 · `sfx_combo_01_do.wav` ~ `sfx_combo_08_mi3.wav` |
 | 주민 기절 140378 | `Assets/Resources/GameAudio` | Pixabay · [Universfield](https://pixabay.com/sound-effects/film-special-effects-cartoon-spring-boing-140378/) |
 | 확성기 | `Assets/Resources/GameAudio` | 팀 제공 · `sfx_megaphone.wav` (고음 구간 음량 조정) |
+| 박수 연타 241405 | `Assets/Resources/GameAudio/s33_clap_1.mp3` | 팀 제공 · `11325622-tr808-clap-241405.mp3` |
 | 박수 종료 휘파람 6777 | `Assets/Resources/GameAudio` | Pixabay · [freesound_community](https://pixabay.com/sound-effects/film-special-effects-wolf-whistle-6777/) |
 | 구출 성공 환호 406646 | `Assets/Resources/GameAudio` | Pixabay · [DRAGON-STUDIO](https://pixabay.com/ko/sound-effects/사람들-crowd-cheer-406646/) |
 | Perfect 구출·관객 10명 이상 박수갈채 383901 | `Assets/Resources/GameAudio` | Pixabay · [vvqne](https://pixabay.com/ko/sound-effects/사람들-applause-383901/) |

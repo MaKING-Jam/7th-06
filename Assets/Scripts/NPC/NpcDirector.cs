@@ -31,8 +31,11 @@ namespace MakingJam.NPC
         public event Action<bool> InstallationChanged;
         public event Action<NpcIncident> OfficerArrived;
         public event Action<NpcIncident> IncidentStarted;
+        // 주민이 의심 100에 닿아 신고하러 가기 시작할 때
+        public event Action<NpcAgent> WitnessStarted;
         public event Action<NpcIncident> IncidentExpired;
         public event Action<NpcQuest> EvidenceFound;
+        public event Action ResidentStunned;
         public int ObserverCount { get; private set; }
         public bool OfficerObserving { get; private set; }
         public bool CleaningEvidence => Installing && attempt.Cleanup;
@@ -44,6 +47,8 @@ namespace MakingJam.NPC
 
         // 미니게임 동안 주민과 정의로는 전부 멈춘다. 사고 시간도 흐르지 않는다.
         public bool Frozen { get; set; }
+        // 나대용이 구출 중(미니게임·박수 유도)인 사건. 정의로가 가로채지 않고, 시간이 지나도 저절로 끝나지 않는다.
+        public NpcIncident Rescuing { get; set; }
         public float Now { get; private set; }
 
         bool HasOfficer => officer && officer.IsOfficer && officer.isActiveAndEnabled;
@@ -139,7 +144,7 @@ namespace MakingJam.NPC
             if (victim && victim.Brain.State != NpcState.Victim) victim.Brain.Fall();
             incidents.Add(incident);
             InviteGuests(incident);
-            Gather(incident.Position, NpcTuning.CrowdRadius, 0);
+            Gather(incident.Position, NpcTuning.CrowdRadius);
             IncidentStarted?.Invoke(incident);
             return incident;
         }
@@ -153,7 +158,7 @@ namespace MakingJam.NPC
             incident.LingerUntil = Now + (rescued ? 2 : 0);
             if (rescued && residents != null)
                 foreach (var actor in residents)
-                    if (Watching(actor, incident)) actor.Applaud(2);
+                    if (Watching(actor, incident) && actor.Brain.IsWatching) actor.Applaud(2);
             if (incident.Victim && incident.Victim.Brain != null &&
                 incident.Victim.Brain.State == NpcState.Victim) incident.Victim.Brain.ResumePatrol();
             if (officerTarget == incident)
@@ -187,6 +192,7 @@ namespace MakingJam.NPC
         {
             if (dt <= 0 || Frozen) return;
             Now += dt;
+            StepDepartures(dt);
             TickIncidents();
             TickBanana(dt);
             if (HasOfficer) StepOfficer(dt);
@@ -233,7 +239,7 @@ namespace MakingJam.NPC
                     if (Now >= item.LingerUntil) { ReleaseIncident(item); incidents.RemoveAt(i); }
                     continue;
                 }
-                if (Now - item.StartedAt >= NpcTuning.IncidentTimeout)
+                if (item != Rescuing && Now - item.StartedAt >= NpcTuning.IncidentTimeout)
                 {
                     ResolveIncident(item, false);
                     IncidentExpired?.Invoke(item);
@@ -242,10 +248,10 @@ namespace MakingJam.NPC
                 if (Now >= item.CallUntil)
                 {
                     item.CallUntil = Now + .5f;
-                    Gather(item.Position, NpcTuning.CrowdRadius, 0);
+                    Gather(item.Position, NpcTuning.CrowdRadius);
                 }
             }
-            if (guestsLeaveAt > 0 && Now >= guestsLeaveAt) DismissGuests();
+            if (guestsLeaveAt > 0 && Now >= guestsLeaveAt) DismissGuests(walkOut: true);
         }
 
         // ---- 정의로 ----
@@ -289,7 +295,7 @@ namespace MakingJam.NPC
             distance = float.PositiveInfinity;
             foreach (var item in incidents)
             {
-                if (item.Resolved || item.Call || Now - item.StartedAt < NpcTuning.DispatchDelay) continue;
+                if (item.Resolved || item.Call || item == Rescuing || Now - item.StartedAt < NpcTuning.DispatchDelay) continue;
                 float d = Vector2.Distance(from, item.OfficerSpot);
                 if (d >= distance) continue;
                 distance = d;
@@ -306,7 +312,7 @@ namespace MakingJam.NPC
             {
                 // 가는 도중 다른 사고가 15% 이상 더 가까워지면 그쪽으로 바꾼다.
                 var nearest = NearestIncident(at, out float d);
-                if (officerTarget == null || officerTarget.Resolved) officerTarget = nearest;
+                if (officerTarget == null || officerTarget.Resolved || officerTarget == Rescuing) officerTarget = nearest;
                 else if (nearest != null && nearest != officerTarget &&
                          d < NpcTuning.RetargetRatio * Vector2.Distance(at, officerTarget.OfficerSpot))
                     officerTarget = nearest;
@@ -357,17 +363,28 @@ namespace MakingJam.NPC
                 var before = resident.Brain.State;
                 if (!HasOfficer && before == NpcState.Witness) continue;
                 float remaining = hornUntil - (Now - dt);
-                bool hearing = remaining > 0 && listeners.Contains(resident) &&
+                listeners.TryGetValue(resident, out float hornRate);
+                bool hearing = remaining > 0 && hornRate > 0 &&
                     !resident.Brain.IsWitness && !resident.Brain.Incapacitated;
                 var result = resident.Step(dt, player, GainFor(resident), station, holdDecay: hearing);
+                if (before == NpcState.Sliding && resident.Brain.State == NpcState.Stunned)
+                    ResidentStunned?.Invoke();
                 if (before != NpcState.Witness && resident.Brain.State == NpcState.Witness)
                 {
                     // 증거 치우기를 여러 명이 봤으면 먼저 본 한 명만 신고하러 간다.
                     if (attempt.Cleanup && HasReporter(attempt)) resident.Brain.ForgetReport();
-                    else resident.Witnessed = attempt;
+                    else
+                    {
+                        resident.Witnessed = attempt;
+                        WitnessStarted?.Invoke(resident);
+                    }
                 }
-                else if (hearing && resident.Brain.RaiseSuspicion(hornRate * Mathf.Min(dt, remaining)))
-                    resident.Witnessed = hornAttempt;
+                else if (hearing)
+                {
+                    // 확성기만으로는 의심이 가득 차지 않는다.
+                    float room = NpcTuning.MegaphoneSuspicionCap - resident.Brain.Suspicion;
+                    if (room > 0) resident.Brain.RaiseSuspicion(Mathf.Min(hornRate * Mathf.Min(dt, remaining), room));
+                }
                 if (!reporter && resident.Brain.IsWitness) reporter = resident;
                 if (result == NpcSignal.Report) Notify(resident, resident.Witnessed);
                 else if (result == NpcSignal.Stopped) OnSlipStopped(resident);

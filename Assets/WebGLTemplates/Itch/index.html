@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>영웅은 셀프입니다</title>
+  <style>
+    body { margin: 0; display: grid; place-items: center; height: 100vh; background: #101018; color: white; }
+    canvas { width: min(100vw, 177.777778vh); height: min(100vh, 56.25vw); outline: none; }
+    #loading { position: absolute; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <canvas id="unity-canvas" width="{{{ WIDTH }}}" height="{{{ HEIGHT }}}" tabindex="0"></canvas>
+  <div id="loading" role="status">불러오는 중…</div>
+  <script src="Build/{{{ LOADER_FILENAME }}}"></script>
+  <script>
+    const canvas = document.querySelector("canvas");
+    const loading = document.querySelector("#loading");
+    canvas.addEventListener("pointerdown", () => canvas.focus());
+    createUnityInstance(canvas, {
+      dataUrl: "Build/{{{ DATA_FILENAME }}}",
+      frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+      workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+      codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if MEMORY_FILENAME
+      memoryUrl: "Build/{{{ MEMORY_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+      symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+      productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+      productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+    }, progress => {
+      loading.textContent = "불러오는 중 " + Math.round(progress * 100) + "%";
+    }).then(() => {
+      loading.remove();
+      canvas.focus();
+    }).catch(error => {
+      loading.textContent = "게임을 불러오지 못했습니다. " + error;
+    });
+  </script>
+</body>
+</html>

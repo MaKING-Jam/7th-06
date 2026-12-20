@@ -1,6 +1,9 @@
 using UnityEngine;
 using MakingJam.Core;
 using MakingJam.Items;
+using UnityEngine.SceneManagement;
+using C = MinigameColors;
+using S = MinigameSkin;
 
 namespace MakingJam.Player
 {
@@ -14,14 +17,31 @@ namespace MakingJam.Player
         public ClapScore clap;
         public LineRenderer callRange;
         float hideCallAt;
-        Font font;
-        GUIStyle label;
+        enum Entry { Opening, Title, Retry }
+        static Entry nextEntry;
 
-        void Awake()
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetEntry() => nextEntry = Entry.Opening;
+
+        void Start()
         {
-            // WebGL에는 OS 글꼴이 없으므로 프로젝트에 포함한 한글 글꼴을 쓴다.
-            font = MakingJam.NPC.GameFont.Get();
-            if (game && game.State == GameState.Ready) OpeningScreen.Create(game, font);
+            if (!game || game.State != GameState.Ready) return;
+            var entry = nextEntry;
+            ResetEntry();
+            if (entry == Entry.Retry) game.StartGame();
+            else OpeningScreen.Create(game, MakingJam.NPC.GameFont.Get(), entry == Entry.Title);
+        }
+
+        public void ReturnToTitle() => Reload(Entry.Title);
+        public void RetryGame() => Reload(Entry.Retry);
+
+        // 주민 위치와 아이템 쿨타임까지 새 게임 상태로 돌리고, 다음 진입 화면만 전달한다.
+        void Reload(Entry entry)
+        {
+            if (!game || game.State != GameState.Finished || nextEntry != Entry.Opening) return;
+            nextEntry = entry;
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(gameObject.scene.buildIndex);
         }
 
         void OnEnable()
@@ -71,42 +91,46 @@ namespace MakingJam.Player
             ResetPractice();
         }
 
-        void Badge(Rect rect, string text, Color color)
+        static readonly string[] RoundNames = { "아침", "낮", "밤" };
+
+        string EndTitle() => game.Outcome switch
         {
-            GUI.color = new Color(0.035f, 0.06f, 0.14f, 0.96f);
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = color;
-            GUI.Label(rect, text, label);
-            GUI.color = Color.white;
-        }
+            GameOutcome.Cleared => "세 라운드 모두 박수 1,000 돌파!",
+            GameOutcome.RoundFailed =>
+                $"{RoundNames[(int)game.CurrentRound]} 라운드 박수 {game.LastRoundScore} / 1,000 · 못 넘겼다",
+            _ => "세 번 들켰다! 게임 종료"
+        };
 
         void OnGUI()
         {
-            if (!player || !Camera.main) return;
-            label ??= new GUIStyle(GUI.skin.label) {
-                font = font, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold,
-                normal = { textColor = Color.white }
-            };
-            float scale = Mathf.Min(Screen.width / 960f, Screen.height / 540f);
-            if (scale <= 0) return;
-            label.fontSize = Mathf.RoundToInt(16 * scale);
-            var oldColor = GUI.color;
-            if (game && game.State == GameState.Finished)
-            {
+            if (!game || game.State != GameState.Finished || CutIn.Active) return;
+            //S.Begin();
+            //var badge = new Rect(250, 207, 460, 50);
+            //S.Round(badge, C.Navy);
+            //S.Label(badge, EndTitle(), 20, game.Outcome == GameOutcome.Cleared ? C.Gold : C.Sky,
+            //    TextAnchor.MiddleCenter, true, true);
+            DrawEndButtons(new Vector2(1800, 1000));
+            S.End();
+        }
 
-                float center = Screen.width / 2f;
-                float mid = Screen.height / 2f;
-                Badge(new Rect(center - 155 * scale, mid - 60 * scale, 310 * scale, 50 * scale),
-                    "게임 종료", Color.cyan);
-                GUI.color = Color.white;
-                var button = new GUIStyle(GUI.skin.button) { font = font, fontSize = label.fontSize };
-                if (GUI.Button(new Rect(center - 100 * scale, mid, 200 * scale, 48 * scale),
-                    "다시 시작", button))
-                    game.StartGame();
-                GUI.color = oldColor;
-                return;
-            }
-            GUI.color = oldColor;
+        // 엔딩 화면에서도 같은 960×540 좌표계로 버튼 한 쌍을 배치한다.
+        public void DrawEndButtons(Vector2 center)
+        {
+            if (EndButton(new Rect(center.x - 67, center.y - 30, 58, 60), MinigameTextures.Home, C.Cream))
+                ReturnToTitle();
+            if (EndButton(new Rect(center.x + 9, center.y - 30, 58, 60), MinigameTextures.Restart, C.Gold))
+                RetryGame();
+        }
+
+        static bool EndButton(Rect rect, Texture2D icon, Color face)
+        {
+            bool hover = rect.Contains(Event.current.mousePosition);
+            bool pressed = hover && Input.GetMouseButton(0);
+            var faceRect = rect;
+            if (hover && !pressed) faceRect.y -= 2;
+            S.Key(faceRect, "", hover ? C.Mint : face, pressed);
+            if (S.Repaint) S.Picture(icon, faceRect.center + Vector2.up * (pressed ? 1 : -3), 30);
+            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
     }
 }

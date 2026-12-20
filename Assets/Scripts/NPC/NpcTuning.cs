@@ -50,7 +50,11 @@ namespace MakingJam.NPC
         public static readonly float OfficerNearDouble = Px(220);
         public static readonly float OfficerNearHalf = Px(450);
         public static readonly float MegaphoneRadius = Px(480);
-        public const float MegaphoneResident = 22;
+        // 확성기: 호출된 주민마다 6초에 걸쳐 의심이 10~35 사이 무작위로 오르고,
+        // 확성기만으로는 90을 넘지 않아 가득 차지(신고하지) 않는다.
+        public const float MegaphoneResidentMin = 10;
+        public const float MegaphoneResidentMax = 35;
+        public const float MegaphoneSuspicionCap = 90;
         public const float MegaphoneOfficer = 15;
 
         // 시간

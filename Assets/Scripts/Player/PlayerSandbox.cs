@@ -94,17 +94,17 @@ namespace MakingJam.Player
             if (game && game.State == GameState.Finished)
             {
 
-                float center = Screen.width / 2f;
-                float mid = Screen.height / 2f;
-                Badge(new Rect(center - 155 * scale, mid - 60 * scale, 310 * scale, 50 * scale),
-                    "게임 종료", Color.cyan);
-                GUI.color = Color.white;
-                var button = new GUIStyle(GUI.skin.button) { font = font, fontSize = label.fontSize };
-                if (GUI.Button(new Rect(center - 100 * scale, mid, 200 * scale, 48 * scale),
-                    "다시 시작", button))
-                    game.StartGame();
-                GUI.color = oldColor;
-                return;
+                //float center = Screen.width / 2f;
+                //float mid = Screen.height / 2f;
+                //Badge(new Rect(center - 155 * scale, mid - 60 * scale, 310 * scale, 50 * scale),
+                //    "게임 종료", Color.cyan);
+                //GUI.color = Color.white;
+                //var button = new GUIStyle(GUI.skin.button) { font = font, fontSize = label.fontSize };
+                //if (GUI.Button(new Rect(center - 100 * scale, mid, 200 * scale, 48 * scale),
+                //    "다시 시작", button))
+                //    game.StartGame();
+                //GUI.color = oldColor;
+                //return;
             }
             GUI.color = oldColor;
         }

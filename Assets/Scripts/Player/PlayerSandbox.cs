@@ -116,19 +116,20 @@ namespace MakingJam.Player
         // 엔딩 화면에서도 같은 960×540 좌표계로 버튼 한 쌍을 배치한다.
         public void DrawEndButtons(Vector2 center)
         {
-            if (EndButton(new Rect(center.x - 157, center.y - 27, 148, 54), "처음으로", C.Cream))
+            if (EndButton(new Rect(center.x - 67, center.y - 30, 58, 60), MinigameTextures.Home, C.Cream))
                 ReturnToTitle();
-            if (EndButton(new Rect(center.x + 9, center.y - 27, 148, 54), "다시하기", C.Gold))
+            if (EndButton(new Rect(center.x + 9, center.y - 30, 58, 60), MinigameTextures.Restart, C.Gold))
                 RetryGame();
         }
 
-        static bool EndButton(Rect rect, string text, Color face)
+        static bool EndButton(Rect rect, Texture2D icon, Color face)
         {
             bool hover = rect.Contains(Event.current.mousePosition);
             bool pressed = hover && Input.GetMouseButton(0);
             var faceRect = rect;
             if (hover && !pressed) faceRect.y -= 2;
-            S.Key(faceRect, text, hover ? C.Mint : face, pressed, 21);
+            S.Key(faceRect, "", hover ? C.Mint : face, pressed);
+            if (S.Repaint) S.Picture(icon, faceRect.center + Vector2.up * (pressed ? 1 : -3), 30);
             return GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
     }

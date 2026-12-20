@@ -5,9 +5,19 @@ public class TrapSolve : MonoBehaviour
     [SerializeField] TrapController trap;
     [SerializeField] GameObject miniGame;
 
+    [SerializeField] GameObject Panel_Clap;
+
+    [SerializeField] ClapScore clapScore;
+
+    [SerializeField] int trap_id;
+
     public System.Func<bool> CanStart;
-    public System.Action<string> Finished;
+    public System.Action<int, string> Finished;
     private MiniGame activeGame;
+
+    private float clappingTime = -2f;
+
+    private string result;
 
     public void Cancel()
     {
@@ -21,14 +31,36 @@ public class TrapSolve : MonoBehaviour
     void OnFinished(string result)
     {
         Cancel();
-        if (trap.currentState == TrapController.state.Caught) trap.CompleteState();
-        Finished?.Invoke(result);
+
+        clapScore.StartClap(trap_id, result);
+
+        this.result = result;
+        Panel_Clap.SetActive(true);
+        clappingTime = 0f;
+
     }
 
     private void Update()
     {
         if (trap.currentState != TrapController.state.Caught || !trap.isInteractable) return;
         if (Input.GetKeyDown(KeyCode.Space)) TryStartGame();
+
+        if(clappingTime >= 0f)
+        {
+            clappingTime += Time.deltaTime;
+
+            if(clappingTime >= 2f)
+            {
+                clappingTime = -2f;
+
+                Panel_Clap.SetActive(false);
+
+                if (trap.currentState == TrapController.state.Caught) trap.CompleteState();
+                Finished?.Invoke(trap_id, result);
+
+                clapScore.EndClap();
+            }
+        }
     }
 
     private void TryStartGame()

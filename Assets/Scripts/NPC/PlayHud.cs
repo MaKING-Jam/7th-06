@@ -36,13 +36,13 @@ namespace MakingJam.NPC
             GUI.matrix = matrix;
         }
 
-        void DrawScore()
+        public void DrawScore()
         {
-            Slice(frames, new Rect(58, 63, 343, 86), new Rect(Side, Top, 343, 86));
+            // Slice(frames, new Rect(58, 63, 343, 86), new Rect(Side, Top, 343, 86));
             // 점수 연동 전에는 빈 트랙 부분으로 시안의 예시 점수를 가린다.
-            Slice(frames, new Rect(238, 113, 80, 15), new Rect(Side + 87, Top + 50, 80, 15));
-            HudLabel(new Rect(Side + 79, Top + 7, 150, 38), "0 / 1000", 27, Navy);
-            HudLabel(new Rect(Side + 236, Top + 7, 90, 38), "누적 0", 20, Navy);
+            // Slice(frames, new Rect(238, 113, 80, 15), new Rect(Side + 87, Top + 50, 80, 15));
+            //HudLabel(new Rect(Side + 79, Top + 7, 150, 38), PlayerInfo.score.ToString() + " / 1000", 27, Navy);
+            // HudLabel(new Rect(Side + 236, Top + 7, 90, 38), "누적 0", 20, Navy);
         }
 
         void DrawClock(float center)

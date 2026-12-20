@@ -310,7 +310,7 @@ namespace MakingJam.NPC
 
             clap.StartClap(grade);
             OnClapStarted(NpcQuest.Banana);
-            while (!clap.ClapComplete || CutIn.Active) yield return null;
+            while (!clap.ClapComplete || CutIn.Active || PlayerSandbox.Paused) yield return null;
             clap.EndClap();
             bananaResult = null;
             Finish(NpcQuest.Banana, grade == RescueResult.Miss ? Outcome.Miss : Outcome.Player);

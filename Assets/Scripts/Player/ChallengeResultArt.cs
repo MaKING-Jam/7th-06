@@ -10,8 +10,6 @@ namespace MakingJam.Player
     {
         public readonly string Picture;
         public readonly Rect Board;
-        // 판 오른쪽 위 손가락이 끝나는 x. 이름표·NEW RECORD는 그 앞에서 끝낸다.
-        public readonly float TopRight;
         // 기록 줄(개인 최고 등)의 오른쪽 끝. 자랑 그림은 손가락 끝이 판 오른쪽 아래를 덮는다.
         public readonly float RowsRight;
 
@@ -19,13 +17,11 @@ namespace MakingJam.Player
         {
             Picture = picture;
             Board = PaintedBoard;
-            TopRight = HandLeft;
             RowsRight = rowsRight > 0 ? rowsRight : Board.xMax;
         }
 
-        // 그림 원본에서 잰 판 안쪽(크림색) 영역과, 판 위쪽을 잡은 손가락의 왼쪽 끝
+        // 그림 원본에서 잰 판 안쪽(크림색) 영역
         static readonly Rect PaintedBoard = new Rect(44, 115, 566, 238);
-        const float HandLeft = 512;
 
         static readonly ChallengeResultArt Low = new ChallengeResultArt("Challenge/result_low");
         static readonly ChallengeResultArt Mid = new ChallengeResultArt("Challenge/result_mid");

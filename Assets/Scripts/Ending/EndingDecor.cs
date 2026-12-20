@@ -50,7 +50,15 @@ namespace MakingJam.Ending
             EndingUi.Place(rect, layer.RightAligned ? TopRight : TopLeft, new Vector2(x, -layer.Position.y),
                 rect.sizeDelta);
             rect.localEulerAngles = new Vector3(0, 0, layer.Angle);
-            EndingPop.Attach(image.gameObject, layer.Delay);
+            bool stamp = layer.Sprite == "title_S_rank" || layer.Sprite == "emblem_S";
+            if (stamp)
+            {
+                // 왼쪽 위 기준 배치를 유지한 채 그림 중심에서 확대한다.
+                var center = rect.TransformPoint(rect.rect.center);
+                rect.pivot = new Vector2(.5f, .5f);
+                rect.position = center;
+            }
+            EndingPop.Attach(image.gameObject, layer.Delay, stamp);
         }
     }
 }

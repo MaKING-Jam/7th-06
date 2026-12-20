@@ -41,7 +41,10 @@ public class ClapScore : MonoBehaviour
     readonly ClapBoard board = new ClapBoard();
     bool isClapping;
     float performanceScore = 1, remainingTime;
-    int claps, shownScore = -1;
+    int claps, shownScore, targetScore, startScore;
+    const float CountSeconds = .5f;
+    float countElapsed;
+    bool showingChallenge;
 
     // 마지막 박수 유도 창에서 친 횟수. 창이 닫힌 뒤 주민 머리 위 박수 연출 길이에 쓴다.
     public int LastClaps { get; private set; }
@@ -50,14 +53,22 @@ public class ClapScore : MonoBehaviour
     {
         PlayerInfo.Reset();
         performanceScore = 1;
-        UpdateUI();
+        ShowImmediately(ShownValue);
     }
 
     void Update()
     {
         if (MakingJam.Player.PlayerSandbox.Paused) return;
         // 라운드가 바뀌면 이번 라운드 박수가 0부터 다시 센다. 챌린지 모드는 누적 박수를 그대로 센다.
-        if (ShownValue != shownScore) UpdateUI();
+        if (ShownValue != targetScore || Challenge != showingChallenge) UpdateUI();
+        if (shownScore != targetScore)
+        {
+            countElapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(countElapsed / CountSeconds);
+            float eased = t * (2f - t);
+            int next = t >= 1f ? targetScore : startScore + Mathf.FloorToInt((targetScore - startScore) * eased);
+            if (next != shownScore) DrawScore(next);
+        }
         if (!isClapping) return;
         remainingTime -= Time.deltaTime;
         if (remainingTime <= 0 || CutIn.Active || !Input.GetKeyDown(KeyCode.Space)) return;
@@ -133,7 +144,30 @@ public class ClapScore : MonoBehaviour
     // 챌린지 모드: 목표 없이 누적 박수만 보이고, 게이지는 노란색으로 가득 채워 둔다.
     public void UpdateUI()
     {
-        shownScore = ShownValue;
+        int value = ShownValue;
+        if (value < targetScore || Challenge != showingChallenge)
+        {
+            ShowImmediately(value);
+            return;
+        }
+        if (value == targetScore) return;
+
+        // 연속 득점은 현재 표시값에서 이어간다. 실제 박수와 라운드 판정은 지연하지 않는다.
+        startScore = shownScore;
+        targetScore = value;
+        countElapsed = 0;
+    }
+
+    void ShowImmediately(int value)
+    {
+        showingChallenge = Challenge;
+        targetScore = value;
+        DrawScore(value);
+    }
+
+    void DrawScore(int value)
+    {
+        shownScore = value;
         if (Challenge)
         {
             score_text.text = $"{shownScore:N0}";
@@ -142,7 +176,7 @@ public class ClapScore : MonoBehaviour
         else
         {
             score_text.text = $"{shownScore} / {PlayerInfo.RoundGoal:0}";
-            score_slider.value = PlayerInfo.RoundScore / PlayerInfo.RoundGoal;
+            score_slider.value = shownScore / PlayerInfo.RoundGoal;
         }
         // 슬라이더 채움 이미지는 값이 0이어도 둥근 끝 너비만큼 남아 보이므로 0점일 때는 숨긴다.
         if (score_slider.fillRect) score_slider.fillRect.gameObject.SetActive(score_slider.value > 0);

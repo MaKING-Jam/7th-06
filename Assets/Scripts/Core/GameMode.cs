@@ -19,6 +19,9 @@ namespace MakingJam.Core
         public const string CancelLabel = "자중하기";
         public const string DiscoveryTitle = "14번이나 쳤다고?!";
         public const string DiscoveryCaption = "숨겨진 '" + DisplayName + "' 발견!";
+        // 엔딩의 잠긴 버튼 안내와 그 밑의 히든 루트 암시(시작 화면에서 박수 14번)
+        public const string LockedNotice = "S급을 달성하면 열려요!";
+        public const string HiddenHint = "막이 오르기 전에도 박수를…?";
 
         public const int MaxStrikes = 3;
         // 홈 화면 히든 루트: 박수 유도 창에서 보너스가 가득 차는 횟수에서 따온 숫자

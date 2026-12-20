@@ -230,7 +230,7 @@ public static class MinigameSkin
         Vector2 min = matrix.MultiplyPoint3x4(new Vector3(area.xMin, area.yMin, 0));
         Vector2 max = matrix.MultiplyPoint3x4(new Vector3(area.xMax, area.yMax, 0));
         style.fontSize = Mathf.Max(1, Mathf.RoundToInt(size * (max.y - min.y) / Mathf.Max(1, area.height)));
-        style.normal.textColor = color;
+        style.normal.textColor = GameFont.ImGuiTextColor(color);
         GUI.matrix = Matrix4x4.identity;
         style.Draw(Rect.MinMaxRect(Mathf.Round(min.x), Mathf.Round(min.y), Mathf.Round(max.x), Mathf.Round(max.y)),
             content, false, false, false, false);

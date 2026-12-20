@@ -340,15 +340,19 @@ namespace MakingJam.NPC
                 }
                 var cam = Camera.main;
                 if (!cam) return;
-                // 장치 구출 미니게임은 각자 판(조작법 포함)을 그린다.
-                if (solving.HasValue && solving != NpcQuest.Banana) return;
+                // 장치 구출 미니게임은 각자 판(조작법 포함)을 그린다. 밤에는 판 뒤에 야간 시야만 깐다.
+                if (solving.HasValue)
+                {
+                    Shade(new Rect(0, 0, Width, Height), ScreenPoint(cam, player.transform.position), SightSize(cam));
+                    if (timing || bananaGrade != null) DrawTimingBoard();
+                    return;
+                }
                 var target = SpaceTarget();
                 DrawActors(cam, target);
                 DrawAction(cam, target);
                 DrawCornerMap();
                 DrawPlayHud();
                 DrawChallengeHud();
-                if (timing) DrawTimingBoard();
                 if (Event.current.type != EventType.Repaint) return;
                 bool observed = director.ObserverCount > 0 && !director.Frozen;
                 if (observed)
@@ -372,6 +376,9 @@ namespace MakingJam.NPC
                     string warning = observed && witnesses > 0 ? watch + " · " + report : watch + report;
                     bottom = Toast(right, bottom, warning, true);
                 }
+                float comboRemaining = comboUntil - Time.time;
+                if (comboRemaining > 0)
+                    bottom = Toast(right, bottom, comboMessage, false, Mathf.Clamp01(comboRemaining / .3f));
                 float remaining = MessageUntil - Time.time;
                 if (remaining > 0) Toast(right, bottom, Message, false, Mathf.Clamp01(remaining / .3f));
             }

@@ -3,8 +3,6 @@ using UnityEngine;
 // 장치 구출: Space로 미니게임을 시작하고, 끝나면 2초 박수 유도(ClapStarted) → 장치 상태 갱신 → Finished.
 public class TrapSolve : MonoBehaviour
 {
-    const float ClapSeconds = 2f;
-
     [SerializeField] TrapController trap;
     [SerializeField] GameObject miniGame;
 
@@ -19,13 +17,16 @@ public class TrapSolve : MonoBehaviour
     public System.Action ClapStarted;
 
     MiniGame activeGame;
-    float clapElapsed = -1f;
+    bool clapping;
     string result;
-
-    bool Clapping => clapElapsed >= 0f;
 
     public void Cancel()
     {
+        if (clapping)
+        {
+            clapping = false;
+            clapScore.CancelClap();
+        }
         if (!activeGame) return;
         var game = activeGame;
         activeGame = null;
@@ -41,7 +42,7 @@ public class TrapSolve : MonoBehaviour
         Cancel();
         result = grade;
         clapScore.StartClap(grade);
-        clapElapsed = 0f;
+        clapping = true;
         ClapStarted?.Invoke();
     }
 
@@ -50,17 +51,15 @@ public class TrapSolve : MonoBehaviour
         if (MakingJam.Player.PlayerSandbox.Paused) return;
         if (trap.currentState != TrapController.state.Caught || !trap.isInteractable || CutIn.Active) return;
 
-        if (!Clapping)
+        if (!clapping)
         {
             if (Input.GetKeyDown(KeyCode.Space)) TryStartGame();
             return;
         }
 
-        clapElapsed += Time.deltaTime;
-        if (clapElapsed < ClapSeconds) return;
-        clapElapsed = -1f;
+        if (!clapScore.ClapComplete) return;
+        clapping = false;
         clapScore.EndClap();
-        MakingJam.Core.GameAudio.Play("freesound_community-wolf-whistle-6777", .34f);
         trap.CompleteState();
         Finished?.Invoke(trap_id, result);
     }

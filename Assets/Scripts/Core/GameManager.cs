@@ -1,5 +1,7 @@
 using System;
+using MakingJam.NPC;
 using MakingJam.Player;
+using UnityEditor.Experimental.GraphView;
 using UnityEngine;
 
 namespace MakingJam.Core
@@ -16,6 +18,8 @@ namespace MakingJam.Core
         [SerializeField, Min(1)] float afternoonSeconds = 180;
         [SerializeField, Min(1)] float nightSeconds = 180;
 
+        [SerializeField] EndingScene ending;
+
         public GameState State { get; private set; }
         public Round CurrentRound { get; private set; }
         public float RemainingSeconds { get; private set; }
@@ -27,6 +31,8 @@ namespace MakingJam.Core
 
         Vector2 spawn;
         RoundCutscene cutscene;
+
+        public NpcTeamBridge npc;
 
         void Awake()
         {
@@ -105,6 +111,25 @@ namespace MakingJam.Core
             RemainingSeconds = 0;
             player.SetGameLocked(true);
             GameEnded?.Invoke();
+
+            int ending_id = GetGrade();
+
+            ending.ShowEnding(ending_id);
+        }
+
+        public int GetGrade()
+        {
+            if (npc.Strikes >= 3)
+            {
+                if (CurrentRound == Round.Morning) return 4;
+                else if (CurrentRound == Round.Afternoon) return 5;
+                else return 6;
+            }
+            if (State != GameState.Finished) return 3;
+
+            if (PlayerInfo.score >= 6000) return 0;
+            else if (PlayerInfo.score >= 5000) return 1;
+            else return 2;
         }
     }
 }

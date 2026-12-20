@@ -104,12 +104,12 @@ namespace MakingJam.Player
         void OnGUI()
         {
             if (!game || game.State != GameState.Finished || CutIn.Active) return;
-            S.Begin();
-            var badge = new Rect(250, 207, 460, 50);
-            S.Round(badge, C.Navy);
-            S.Label(badge, EndTitle(), 20, game.Outcome == GameOutcome.Cleared ? C.Gold : C.Sky,
-                TextAnchor.MiddleCenter, true, true);
-            DrawEndButtons(new Vector2(480, 302));
+            //S.Begin();
+            //var badge = new Rect(250, 207, 460, 50);
+            //S.Round(badge, C.Navy);
+            //S.Label(badge, EndTitle(), 20, game.Outcome == GameOutcome.Cleared ? C.Gold : C.Sky,
+            //    TextAnchor.MiddleCenter, true, true);
+            DrawEndButtons(new Vector2(1800, 1000));
             S.End();
         }
 

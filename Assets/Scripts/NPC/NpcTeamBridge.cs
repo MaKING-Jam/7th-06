@@ -176,6 +176,8 @@ namespace MakingJam.NPC
         // 라운드가 바뀌면 진행 중인 사고·증거·쿨타임과 반복 페널티를 모두 비운다.
         void ResetActions()
         {
+            comboUntil = 0;
+            if (solving.HasValue) EndMinigame();
             incidentAudio.ResetSounds();
             foreach (var trap in traps)
             {
@@ -286,28 +288,24 @@ namespace MakingJam.NPC
         Vector2 InteractionPoint(int i) => i == 0 || slots[i].Phase == Phase.Evidence
             ? slots[i].Site : (Vector2)traps[i - 1].transform.position;
 
-        public void FinishBanana(float off, Outcome result)
+        Coroutine bananaResult;
+        string bananaGrade;
+        float gradedAt;
+
+        IEnumerator ConcludeBanana(string grade)
         {
-            Finish(NpcQuest.Banana, result);
+            timing = false;
+            bananaGrade = grade;
+            gradedAt = Time.time;
+            PlayRescueSound(NpcQuest.Banana, grade);
+            yield return MiniGame.ShowGrade(grade, NpcQuest.Banana, () => bananaGrade = null);
 
-            if (off <= TimingPerfect)
-            {
-                clap.StartClap("Perfect");
-            }
-            else if(off <= TimingGood)
-            {
-                clap.StartClap("Good");
-            }
-            else clap.StartClap("Miss");
-
-            StartCoroutine(WaitForClapping(result));
-        }
-
-        IEnumerator WaitForClapping(Outcome result)
-        {
-            yield return new WaitForSeconds(2f);
-
+            clap.StartClap(grade);
+            OnClapStarted(NpcQuest.Banana);
+            while (!clap.ClapComplete || CutIn.Active) yield return null;
             clap.EndClap();
+            bananaResult = null;
+            Finish(NpcQuest.Banana, grade == RescueResult.Miss ? Outcome.Miss : Outcome.Player);
         }
 
         void Update()
@@ -324,15 +322,14 @@ namespace MakingJam.NPC
             }
             if (timing)
             {
-                if (Time.time - startedAt > TimingSeconds) FinishBanana(10000f, Outcome.Miss);
+                if (Time.time - startedAt > TimingSeconds) bananaResult = StartCoroutine(ConcludeBanana(RescueResult.Miss));
                 else if (Input.GetKeyDown(KeyCode.Space))
                 {
                     GameAudio.PlayBananaPop();
                     float off = Mathf.Abs(TimingPosition - .5f);
-                    if (off <= TimingGood) PlayRescueSound(NpcQuest.Banana,
-                        off <= TimingPerfect ? RescueResult.Perfect : RescueResult.Good);
-                    FinishBanana(off, off <= TimingGood ? Outcome.Player : Outcome.Miss);
-                    if (off <= TimingPerfect) CutIn.Show(CutIn.Kind.Perfect, NpcQuest.Banana);
+                    string grade = off <= TimingPerfect ? RescueResult.Perfect :
+                        off <= TimingGood ? RescueResult.Good : RescueResult.Miss;
+                    bananaResult = StartCoroutine(ConcludeBanana(grade));
                 }
                 return;
             }

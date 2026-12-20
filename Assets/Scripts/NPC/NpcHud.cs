@@ -289,7 +289,7 @@ namespace MakingJam.NPC
             // 맵 그림을 못 찾았을 때만 분수대를 따로 그린다.
             if (!mapTexture) Block(new Vector2(-13.6f, -1.5f), new Vector2(2.6f, 1.3f));
             foreach (var actor in director.Residents)
-                if (actor && actor.isActiveAndEnabled && VisibleAtNight(actor.transform.position)) Dot(actor.transform.position, ResidentDot, 3);
+                if (actor && actor.isActiveAndEnabled && !actor.Brain.WaitingToEnter && VisibleAtNight(actor.transform.position)) Dot(actor.transform.position, ResidentDot, 3);
             // 미션 아이콘: 고정 장치는 장치 그림(나무 위 고양이·사다리·풍선 노점), 바나나는 껍질.
             // 사고 중에는 깜빡이고, 증거 단계는 증거 그림, 쿨타임 중에는 회색으로 흐리게 보인다.
             var art = NpcArtLibrary.Load();

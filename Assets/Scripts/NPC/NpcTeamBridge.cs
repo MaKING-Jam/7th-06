@@ -128,7 +128,7 @@ namespace MakingJam.NPC
         void OnRound(Round round)
         {
             director.enabled = true;
-            ResetActions();
+            ResetActions(round != Round.Morning);
             director.SetAfternoon(round == Round.Afternoon);
             if (round == Round.Morning)
             {
@@ -145,7 +145,7 @@ namespace MakingJam.NPC
         }
 
         // 라운드가 바뀌면 진행 중인 사고·증거·쿨타임과 반복 페널티를 모두 비운다.
-        void ResetActions()
+        void ResetActions(bool keepSuspicion = false)
         {
             foreach (var trap in traps)
             {
@@ -169,7 +169,7 @@ namespace MakingJam.NPC
             solving = null;
             placingBanana = resumeBanana = timing = waitForSpaceRelease = false;
             player.SetMinigame(false);
-            director.ResetRound();
+            director.ResetRound(keepSuspicion);
         }
 
         static void ResetTrap(TrapController trap)

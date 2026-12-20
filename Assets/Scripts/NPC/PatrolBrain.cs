@@ -17,6 +17,9 @@ namespace MakingJam.NPC
         public Vector2 Facing { get; private set; } = Vector2.right;
         public NpcState State { get; private set; }
         public float Suspicion { get; private set; }
+        bool wary;
+        public bool WatchingPlayer => wary && State == NpcState.Patrol;
+        public bool HighlySuspicious => WatchingPlayer && Suspicion >= 50;
         public bool SeesPlayer { get; private set; }
         public bool Officer { get; }
         public Vector2 Focus => focus;
@@ -103,12 +106,14 @@ namespace MakingJam.NPC
             gatherRemaining = 8;
             seat = slot;
             focus = center;
+            wary = false;
             State = NpcState.Gathering;
         }
 
         // 고정 장치 피해자. 제자리에서 넘어진다.
         public void Fall()
         {
+            Entering = false;
             State = NpcState.Victim;
             SeesPlayer = false;
             interruptedReport = false;
@@ -125,6 +130,7 @@ namespace MakingJam.NPC
             stunLeft = victim ? 0 : NpcTuning.StunSeconds;
             interruptedReport = false;
             SeesPlayer = false;
+            Entering = false;
             State = NpcState.Sliding;
             Facing = slideDirection;
         }
@@ -164,6 +170,7 @@ namespace MakingJam.NPC
                 Suspicion = 0;
                 return true;
             }
+            wary = false;
             State = NpcState.Witness;
             Suspicion = 100;
             return true;
@@ -173,6 +180,25 @@ namespace MakingJam.NPC
         {
             Vector2 delta = point - Position;
             if (delta.sqrMagnitude > 0.000001f) Facing = delta.normalized;
+        }
+
+        // 출입구 안쪽에서 조금씩 시차를 두고 도로까지 걸어 나온다.
+        const float EntryDistance = .72f;
+        Vector2 doorway;
+        // 양수는 등장까지 남은 시간, 음수는 걸어 나오기 시작한 뒤의 경과 시간.
+        float entryDelay;
+        public bool Entering { get; private set; }
+        public bool WaitingToEnter => Entering && entryDelay >= 0;
+        public float EntryAlpha => Entering ? Mathf.Clamp01(-entryDelay / .24f) : 1;
+
+        public void EnterFrom(Vector2 door, float delay)
+        {
+            doorway = door + Vector2.down * EntryDistance;
+            entryDelay = Mathf.Max(0, delay);
+            Position = door;
+            Facing = Vector2.down;
+            Velocity = Vector2.zero;
+            Entering = true;
         }
 
         public void SyncPosition(Vector2 point) => Position = point;
@@ -187,10 +213,17 @@ namespace MakingJam.NPC
             if (State == NpcState.Witness) ResumePatrol();
         }
 
-        public void ResetObservation()
+        public void ResetObservation(bool keepSuspicion = false)
         {
+            Entering = false;
+            bool reporting = keepSuspicion && IsWitness;
             ResumePatrol();
-            Suspicion = 0;
+            if (reporting) State = NpcState.Witness;
+            if (!keepSuspicion)
+            {
+                Suspicion = 0;
+                wary = false;
+            }
             SeesPlayer = alerted = interruptedReport = false;
             slideLeft = stunLeft = 0;
         }
@@ -232,17 +265,27 @@ namespace MakingJam.NPC
         }
 
         // gain: 이번 프레임 플레이어 행동의 초당 의심 증가량. 0이면 행동 중이 아니다.
-        public NpcSignal Tick(float dt, bool visible, float gain, Vector2 officerPosition, float decay, float pause)
+        public NpcSignal Tick(float dt, bool visible, float gain, Vector2 officerPosition, float decay, float pause, Vector2 playerPosition = default)
         {
             if (dt <= 0) return NpcSignal.None;
             Vector2 before = Position;
-            var result = Advance(dt, visible, gain, officerPosition, decay, pause);
+            var result = Advance(dt, visible, gain, officerPosition, decay, pause, playerPosition);
             Velocity = (Position - before) / dt;
             return result;
         }
 
-        NpcSignal Advance(float dt, bool visible, float gain, Vector2 officerPosition, float decay, float pause)
+        NpcSignal Advance(float dt, bool visible, float gain, Vector2 officerPosition, float decay, float pause, Vector2 playerPosition)
         {
+            if (Entering)
+            {
+                if (WaitingToEnter) visible = false;
+                entryDelay -= dt;
+                if (entryDelay >= 0)
+                {
+                    SeesPlayer = false;
+                    return NpcSignal.None;
+                }
+            }
             SeesPlayer = visible && !Incapacitated;
             if (State == NpcState.Sliding)
             {
@@ -297,6 +340,8 @@ namespace MakingJam.NPC
                         Suspicion = 0;
                         return NpcSignal.Spotted;
                     }
+                    Entering = false;
+                    wary = false;
                     Suspicion = 100;
                     State = NpcState.Witness;
                     return NpcSignal.None;
@@ -304,6 +349,26 @@ namespace MakingJam.NPC
             }
             else if (!interruptedReport) Suspicion = Math.Max(0, Suspicion - decay * dt);
 
+            // 확성기만으로는 멈추지 않는다. 시야를 벗어나면 마지막으로 본 방향을 유지한다.
+            if (!Officer && State == NpcState.Patrol)
+            {
+                if (Suspicion <= 10) wary = false;
+                else if (visible && acting && Suspicion >= 20) wary = true;
+                if (wary)
+                {
+                    Entering = false;
+                    wait = 0;
+                    if (visible) LookAt(playerPosition);
+                    return NpcSignal.None;
+                }
+            }
+
+            if (Entering)
+            {
+                Position = Vector2.MoveTowards(Position, doorway, Mathf.Min(dt, -entryDelay) * GatherSpeed);
+                Entering = Position != doorway;
+                return NpcSignal.None;
+            }
             if (State == NpcState.Gathering)
             {
                 gatherRemaining -= dt;

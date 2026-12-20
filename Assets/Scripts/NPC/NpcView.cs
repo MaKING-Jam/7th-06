@@ -365,7 +365,8 @@ namespace MakingJam.NPC
                     frame = skin.inspect.Length > 0 ? Frame(skin.inspect, 3) : Frame(skin.idle, 2, row, 2);
                     break;
                 default:
-                    if (agent.Applauding && skin.clap.Length > 0) frame = Frame(skin.clap, 6);
+                    // 박수는 제자리에서만 친다. 걸어가는 중(사고 지점으로 모이는 중 등)에는 걷는 모습.
+                    if (agent.Applauding && !moving && skin.clap.Length > 0) frame = Frame(skin.clap, 6);
                     else if (moving)
                     {
                         bool hurry = brain.State == NpcState.Witness || brain.State == NpcState.Gathering;

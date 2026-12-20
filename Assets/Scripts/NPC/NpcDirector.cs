@@ -155,7 +155,7 @@ namespace MakingJam.NPC
             incident.LingerUntil = Now + (rescued ? 2 : 0);
             if (rescued && residents != null)
                 foreach (var actor in residents)
-                    if (Watching(actor, incident)) actor.Applaud(2);
+                    if (Watching(actor, incident) && actor.Brain.IsWatching) actor.Applaud(2);
             if (incident.Victim && incident.Victim.Brain != null &&
                 incident.Victim.Brain.State == NpcState.Victim) incident.Victim.Brain.ResumePatrol();
             if (officerTarget == incident)

@@ -393,12 +393,13 @@ namespace MakingJam.NPC
             var incident = slot.Incident;
             if (slot.Phase != Phase.Incident || incident == null || incident.Resolved) return;
             int audience = incident.Audience;
-            if (result == Outcome.Player) CheerAudience(incident, quest == NpcQuest.Banana ? 0 : clap.LastClaps);
+            var cheering = result == Outcome.Player ? AudienceOf(incident) : null;
             // 정의로 근처 배수: 구출한 순간 정의로와 220px 안 ×2, 450px 안 ×1.5
             float near = director.NearOfficerMultiplier(player ? (Vector2)player.transform.position : incident.Position);
             float factor = result == Outcome.Officer ? 0 : near * slot.Repeat;
             if (solving == quest) EndMinigame();
             director.ResolveIncident(incident, true, result == Outcome.Player);
+            if (cheering != null) CheerAudience(cheering, incident, quest == NpcQuest.Banana ? 0 : clap.LastClaps);
             LeaveEvidence(quest, true, result == Outcome.Officer ? NpcTuning.OfficerRescueWait : NpcTuning.PlayerRescueWait);
             Show(result == Outcome.Officer ? $"정의로 구출 성공 · 관객 {audience}명" :
                 result == Outcome.Player ? $"구출! 관객 {audience}명 · 박수 ×{factor:0.##}" :

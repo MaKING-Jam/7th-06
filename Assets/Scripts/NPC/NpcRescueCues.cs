@@ -11,13 +11,26 @@ namespace MakingJam.NPC
             if (Playing) CutIn.Show(CutIn.Kind.Witness);
         }
 
-        // 사고 지점을 보고 있던 주민(관객 수에 들어간 주민) 머리 위에 박수 연출을 띄운다.
-        void CheerAudience(NpcIncident incident, int claps)
+        // 사고 지점을 보고 있던 주민(관객 수에 들어간 주민). 사건이 정리되기 전에 모아 둔다.
+        List<NpcAgent> AudienceOf(NpcIncident incident)
         {
-            var audience = new List<Transform>();
+            var audience = new List<NpcAgent>();
             foreach (var actor in director.Residents)
-                if (IsAudienceOf(actor, incident)) audience.Add(actor.transform);
-            ClapCheer.Play(audience, claps);
+                if (IsAudienceOf(actor, incident)) audience.Add(actor);
+            return audience;
+        }
+
+        // 관객이 박수 치는 모습과 머리 위 박수 아이콘, 사고 지점에서 터지는 박수를 같은 시간 동안 보여 준다.
+        static void CheerAudience(List<NpcAgent> audience, NpcIncident incident, int claps)
+        {
+            float seconds = ClapCheer.Duration(claps);
+            var targets = new List<Transform>(audience.Count);
+            foreach (var actor in audience)
+            {
+                actor.Applaud(seconds);
+                targets.Add(actor.transform);
+            }
+            ClapCheer.Play(targets, claps, incident.Position);
         }
 
         static bool IsAudienceOf(NpcAgent actor, NpcIncident incident) =>

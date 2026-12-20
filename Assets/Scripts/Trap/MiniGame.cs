@@ -62,22 +62,25 @@ public abstract class MiniGame : MonoBehaviour, IMiniGame
 
     IEnumerator ConcludeRoutine(string result)
     {
-        bool perfect = result == RescueResult.Perfect;
         stamped = result;
         ResultShown?.Invoke(result);
         stampedAt = Time.unscaledTime;
+        yield return ShowGrade(result, Quest, () =>
+        {
+            BoardOpen = false;
+            stamped = null;
+        });
+        Finished?.Invoke(result);
+    }
+
+    internal static IEnumerator ShowGrade(string result, NpcQuest quest, System.Action closeBoard)
+    {
+        bool perfect = result == RescueResult.Perfect;
         if (!perfect) MakingJam.Core.GameAudio.Play(result == RescueResult.Good ? "s31_judge_2" : "s31_judge_3", .55f);
         yield return new WaitForSecondsRealtime(perfect ? PerfectStampSeconds : StampSeconds);
-        BoardOpen = false;
-        stamped = null;
-
-        if (perfect)
-        {
-            CutIn.Show(CutIn.Kind.Perfect, Quest);
-            while (CutIn.Active) yield return null;
-        }
-
-        Finished?.Invoke(result);
+        closeBoard();
+        if (perfect) CutIn.Show(CutIn.Kind.Perfect, quest);
+        while (CutIn.Active) yield return null;
     }
 
     void OnGUI()

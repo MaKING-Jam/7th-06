@@ -102,9 +102,13 @@ namespace MakingJam.NPC
             Show("주민이 바나나를 밟았다!");
         }
 
+        string comboMessage;
+        float comboUntil;
+
         void OnCombo(int combo, int points)
         {
-            Show($"연쇄 충돌 {combo}콤보! +{points}");
+            comboMessage = $"바나나 콤보 {combo}!  +{points}";
+            comboUntil = Time.time + 1.9f;
             clap.AddPoints(points);
             slots[(int)NpcQuest.Banana].Points += points;
             ComboScored?.Invoke(combo, points);

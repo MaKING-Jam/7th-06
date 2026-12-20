@@ -74,10 +74,20 @@ public class ClapScore : MonoBehaviour
         board.Open(result, performanceScore);
     }
 
+    public bool ClapComplete => isClapping && remainingTime <= 0;
+
+    public void CancelClap()
+    {
+        isClapping = false;
+        claps = 0;
+        performanceScore = 1;
+    }
+
     public void EndClap()
     {
         isClapping = false;
         LastClaps = claps;
+        MakingJam.Core.GameAudio.Play("freesound_community-wolf-whistle-6777", .34f);
     }
 
     float ClapBonus => Mathf.Min(MaxClapBonus, claps * clapBonusPoint);
@@ -89,7 +99,7 @@ public class ClapScore : MonoBehaviour
         int gain = Mathf.RoundToInt(audience * BASE_APPLAUSE * performanceScore * (1 + ClapBonus) * factor);
         PlayerInfo.score += gain;
 
-        // 박수 유도 창이 없는 바나나 구출에 이전 판정·박수 수가 남지 않게 비운다.
+        // 다음 구출에 이전 판정과 선동 횟수가 남지 않게 비운다.
         claps = 0;
         performanceScore = 1;
 

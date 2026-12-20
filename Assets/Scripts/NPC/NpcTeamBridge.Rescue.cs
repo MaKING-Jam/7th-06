@@ -82,17 +82,25 @@ namespace MakingJam.NPC
             if (result != Outcome.Officer) director.RecordRescue(quest);
             if (solving == quest) EndMinigame();
             director.ResolveIncident(incident, true, result == Outcome.Player);
-            if (cheering != null) CheerAudience(cheering, incident, quest == NpcQuest.Banana ? 0 : clap.LastClaps);
+            if (cheering != null) CheerAudience(cheering, incident, clap.LastClaps);
             LeaveEvidence(quest, true, result == Outcome.Officer ? NpcTuning.OfficerRescueWait : NpcTuning.PlayerRescueWait);
             Show(result == Outcome.Officer ? $"정의로 구출 성공 · 관객 {audience}명" :
                 result == Outcome.Player ? $"구출! 관객 {audience}명 · 박수 ×{factor:0.##}" :
                 $"아슬아슬 구출 · 관객 {audience}명");
             RescueEnded?.Invoke(quest, result, audience, factor);
-            slot.Points += clap.CalculateScore(audience, factor);
+            // 정의로가 다른 사고를 해결해도 진행 중인 선동 배수와 횟수는 보존한다.
+            if (result != Outcome.Officer) slot.Points += clap.CalculateScore(audience, factor);
         }
 
         void EndMinigame()
         {
+            if (bananaResult != null)
+            {
+                StopCoroutine(bananaResult);
+                bananaResult = null;
+                bananaGrade = null;
+                clap.CancelClap();
+            }
             solving = null;
             timing = false;
             player.SetMinigame(false);

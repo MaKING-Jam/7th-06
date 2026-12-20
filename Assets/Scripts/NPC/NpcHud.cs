@@ -1,3 +1,4 @@
+using System.Data;
 using UnityEngine;
 
 namespace MakingJam.NPC
@@ -313,6 +314,12 @@ namespace MakingJam.NPC
                     Vector2 anchor = ScreenPoint(cam, world);
                     Note(anchor.x, anchor.y, $"{DeviceNames[i]}  ·  {hint}", tone, 310, 15, progress,
                         compact: true, nearTarget: true);
+
+                    if (director.Combo > 0)
+                    {
+                        Note(anchor.x, anchor.y+100, $"바나나 콤보 {director.Combo}!", tone, 310, 15, progress,
+                        compact: true, nearTarget: true);
+                    }
                 }
             }
         }

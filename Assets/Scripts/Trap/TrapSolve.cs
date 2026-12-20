@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// 장치 구출: Space로 미니게임을 시작하고, 끝나면 2초 박수 유도 → 장치 상태 갱신 → Finished.
+// 장치 구출: Space로 미니게임을 시작하고, 끝나면 2초 박수 유도(ClapStarted) → 장치 상태 갱신 → Finished.
 public class TrapSolve : MonoBehaviour
 {
     const float ClapSeconds = 2f;
@@ -14,6 +14,8 @@ public class TrapSolve : MonoBehaviour
 
     public System.Func<bool> CanStart;
     public System.Action<int, string> Finished;
+    // 미니게임이 끝나고 박수 유도가 시작될 때
+    public System.Action ClapStarted;
 
     MiniGame activeGame;
     float clapElapsed = -1f;
@@ -36,6 +38,7 @@ public class TrapSolve : MonoBehaviour
         result = grade;
         clapScore.StartClap(grade);
         clapElapsed = 0f;
+        ClapStarted?.Invoke();
     }
 
     void Update()

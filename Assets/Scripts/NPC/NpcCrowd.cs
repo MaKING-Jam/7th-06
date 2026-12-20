@@ -129,6 +129,7 @@ namespace MakingJam.NPC
             SetInstalling(false);
             ClearBanana();
             Frozen = false;
+            Rescuing = null;
             SetAfternoon(false);
             if (officer) officer.Brain?.ResetObservation();
             foreach (var actor in residents)

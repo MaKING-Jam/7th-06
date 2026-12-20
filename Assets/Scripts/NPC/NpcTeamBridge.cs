@@ -23,7 +23,6 @@ namespace MakingJam.NPC
         {
             public Phase Phase;
             public Vector2 Site;
-            public float Repeat = 1;
             public NpcIncident Incident;
             public TrapInstall Installer;
             public float ReadyAt;
@@ -91,6 +90,7 @@ namespace MakingJam.NPC
                 install.Finish = ok => FinishPlacement(quest, trap.transform.position, ok);
                 trap.TryCatchResident = actor => TryCatch(index, actor);
                 solve.CanStart = () => StartRescue(quest);
+                solve.ClapStarted = () => OnClapStarted(quest);
                 solve.Finished = (id, ok) => Finish(quest, ok != RescueResult.Miss ? Outcome.Player : Outcome.Miss);
             }
             director.QuestStopReached += OnVisit;
@@ -316,7 +316,6 @@ namespace MakingJam.NPC
             var slot = slots[(int)quest];
             director.CompleteSetup();
             GameAudio.Play(quest == NpcQuest.Banana ? "floraphonic-slime-squish-5-218569" : "s14_armed_1");
-            slot.Repeat = director.LastRepeatFactor;
             slot.Phase = Phase.Placed;
             slot.Site = position;
             if (quest == NpcQuest.Banana) director.ArmTrap(position);
@@ -385,7 +384,16 @@ namespace MakingJam.NPC
             GameAudio.Play("s26_start_1");
             player.SetMinigame(true);
             director.Frozen = true;
+            director.Rescuing = slot.Incident;
             return true;
+        }
+
+        // 미니게임 동안만 주민·정의로를 멈춘다. 박수 유도 2초 동안은 다시 움직이고(프로토타입 규칙),
+        // 관객 수와 정의로 거리는 박수 유도가 끝나는 순간(Finish) 값으로 점수를 낸다.
+        // 구출 중인 사건은 director.Rescuing이라 정의로가 먼저 구하지 않는다.
+        void OnClapStarted(NpcQuest quest)
+        {
+            if (solving == quest) director.Frozen = false;
         }
 
         void OnArrival(NpcIncident incident)
@@ -413,7 +421,9 @@ namespace MakingJam.NPC
             var cheering = result == Outcome.Player ? AudienceOf(incident) : null;
             // 정의로 근처 배수: 구출한 순간 정의로와 220px 안 ×2, 450px 안 ×1.5
             float near = director.NearOfficerMultiplier(player ? (Vector2)player.transform.position : incident.Position);
-            float factor = result == Outcome.Officer ? 0 : near * slot.Repeat;
+            // 반복 페널티는 구출하는 순간의 연속 구출 횟수로 정하고, 나대용이 구출했으면 횟수를 갱신한다.
+            float factor = result == Outcome.Officer ? 0 : near * director.RepeatFactorOf(quest);
+            if (result != Outcome.Officer) director.RecordRescue(quest);
             if (solving == quest) EndMinigame();
             director.ResolveIncident(incident, true, result == Outcome.Player);
             if (cheering != null) CheerAudience(cheering, incident, quest == NpcQuest.Banana ? 0 : clap.LastClaps);
@@ -432,6 +442,7 @@ namespace MakingJam.NPC
             timing = false;
             player.SetMinigame(false);
             director.Frozen = false;
+            director.Rescuing = null;
         }
 
         // 사고마다 증거가 하나 남는다. 정의로가 조사하러 오지 않는 증거는 30초 뒤 사라진다.

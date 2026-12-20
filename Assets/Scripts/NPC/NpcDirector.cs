@@ -46,6 +46,8 @@ namespace MakingJam.NPC
 
         // 미니게임 동안 주민과 정의로는 전부 멈춘다. 사고 시간도 흐르지 않는다.
         public bool Frozen { get; set; }
+        // 나대용이 구출 중(미니게임·박수 유도)인 사건. 정의로가 가로채지 않고, 시간이 지나도 저절로 끝나지 않는다.
+        public NpcIncident Rescuing { get; set; }
         public float Now { get; private set; }
 
         bool HasOfficer => officer && officer.IsOfficer && officer.isActiveAndEnabled;
@@ -235,7 +237,7 @@ namespace MakingJam.NPC
                     if (Now >= item.LingerUntil) { ReleaseIncident(item); incidents.RemoveAt(i); }
                     continue;
                 }
-                if (Now - item.StartedAt >= NpcTuning.IncidentTimeout)
+                if (item != Rescuing && Now - item.StartedAt >= NpcTuning.IncidentTimeout)
                 {
                     ResolveIncident(item, false);
                     IncidentExpired?.Invoke(item);
@@ -291,7 +293,7 @@ namespace MakingJam.NPC
             distance = float.PositiveInfinity;
             foreach (var item in incidents)
             {
-                if (item.Resolved || item.Call || Now - item.StartedAt < NpcTuning.DispatchDelay) continue;
+                if (item.Resolved || item.Call || item == Rescuing || Now - item.StartedAt < NpcTuning.DispatchDelay) continue;
                 float d = Vector2.Distance(from, item.OfficerSpot);
                 if (d >= distance) continue;
                 distance = d;
@@ -308,7 +310,7 @@ namespace MakingJam.NPC
             {
                 // 가는 도중 다른 사고가 15% 이상 더 가까워지면 그쪽으로 바꾼다.
                 var nearest = NearestIncident(at, out float d);
-                if (officerTarget == null || officerTarget.Resolved) officerTarget = nearest;
+                if (officerTarget == null || officerTarget.Resolved || officerTarget == Rescuing) officerTarget = nearest;
                 else if (nearest != null && nearest != officerTarget &&
                          d < NpcTuning.RetargetRatio * Vector2.Distance(at, officerTarget.OfficerSpot))
                     officerTarget = nearest;

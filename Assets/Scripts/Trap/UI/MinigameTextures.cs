@@ -7,7 +7,7 @@ public static class MinigameTextures
     const int Size = 48;
 
     static GUIStyle panel, plate, roundFill, roundLine;
-    static Texture2D arrow;
+    static readonly Texture2D[] arrows = new Texture2D[4];
     static readonly Dictionary<string, Texture2D> pictures = new Dictionary<string, Texture2D>();
 
     // 크림색 팔각 판 + 남색 테두리 (HUD와 같은 모양)
@@ -18,8 +18,16 @@ public static class MinigameTextures
     public static GUIStyle RoundFill => roundFill ??= Slice(Rounded(0), 16);
     // 흰 둥근 사각형 테두리만
     public static GUIStyle RoundLine => roundLine ??= Slice(Rounded(3), 16);
-    // 위를 가리키는 흰 화살표. 돌려서 네 방향으로 쓴다.
-    public static Texture2D Arrow => arrow ? arrow : arrow = MakeArrow();
+    // 위를 가리키는 흰 화살표
+    public static Texture2D Arrow => ArrowTo(0);
+
+    // degrees(0 = 위, 90 = 오른쪽, 180 = 아래, 270 = 왼쪽) 쪽을 가리키는 흰 화살표.
+    // OnGUI에서 확대 행렬과 회전을 겹치면 위치가 어긋나므로 방향마다 그림을 따로 만든다.
+    public static Texture2D ArrowTo(float degrees)
+    {
+        int quarter = ((Mathf.RoundToInt(degrees / 90f) % 4) + 4) % 4;
+        return arrows[quarter] ? arrows[quarter] : arrows[quarter] = MakeArrow(quarter);
+    }
 
     // Resources에서 한 번만 읽는다. 없으면 null이고 그리는 쪽에서 생략한다.
     public static Texture2D Load(string path)
@@ -73,14 +81,18 @@ public static class MinigameTextures
         return texture;
     }
 
-    // 굵은 위쪽 화살표: 삼각형 머리 + 몸통
-    static Texture2D MakeArrow()
+    // 굵은 화살표: 삼각형 머리 + 몸통. quarter: 시계 방향 90도 회전 횟수
+    static Texture2D MakeArrow(int quarter)
     {
         var texture = NewTexture();
         for (int y = 0; y < Size; y++)
         for (int x = 0; x < Size; x++)
         {
-            float u = (x + .5f) / Size - .5f, v = 1 - (y + .5f) / Size; // v: 0 = 위
+            float px = (x + .5f) / Size - .5f, py = .5f - (y + .5f) / Size; // py: 위가 음수
+            // 픽셀을 반대로 돌려서 위쪽 화살표 모양에 대 본다.
+            float u = px, w = py;
+            for (int i = 0; i < quarter; i++) (u, w) = (w, -u);
+            float v = w + .5f; // v: 0 = 위
             bool head = v >= .08f && v <= .55f && Mathf.Abs(u) <= (v - .08f) * .95f;
             bool shaft = v > .5f && v <= .92f && Mathf.Abs(u) <= .12f;
             texture.SetPixel(x, y, new Color(1, 1, 1, head || shaft ? 1 : 0));

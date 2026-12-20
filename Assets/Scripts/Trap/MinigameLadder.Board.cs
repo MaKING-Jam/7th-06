@@ -18,7 +18,7 @@ public partial class MinigameLadder
         for (int i = 0; i < Count; i++)
             DrawKey(i, left + i * (KeySize + KeyGap) + KeySize / 2, top);
 
-        var bar = new Rect(left, top + KeySize + 40, row, 16);
+        var bar = new Rect(left, top + KeySize + 26, row, 16);
         S.TimeBar(bar, isPlaying ? remainingTime / timeLimit : 0);
         float infoY = bar.yMax + 14;
         S.Label(new Rect(left, infoY, row / 2, 22), $"실수 {missCount}", 14,
@@ -40,9 +40,9 @@ public partial class MinigameLadder
         var face = done ? C.Mint : wrong ? C.Coral : current ? Color.white : C.Cream;
         var ink = done || wrong ? Color.white : current ? C.Ink : C.Muted;
         int direction = sequence[i];
-        S.Key(rect, MoveInput.Letters[direction], face, now - pressedAt[i] < .1f, current ? 40 : 32, ink, current);
-        // 키캡 아래에 작은 방향 화살표 (방향키로도 된다)
-        S.Arrow(new Vector2(centerX, top + KeySize + 16), 18, MoveInput.ArrowDegrees[direction], current ? C.Ink : C.Muted);
+        // W 아래에 ↑처럼 키캡 안 글자 밑에 작은 화살표 (방향키로도 된다)
+        S.DirectionKey(rect, MoveInput.Letters[direction], MoveInput.ArrowDegrees[direction], face,
+            now - pressedAt[i] < .1f, current ? 36 : 30, ink, current);
     }
 
     // 맞힐수록 페인트공이 한 칸씩 내려오고, 틀리면 사다리가 흔들린다.

@@ -66,6 +66,23 @@ public static class MinigameSkin
     public static void Key(Rect r, string label, Color face, bool pressed = false, int size = 30, Color? ink = null, bool glow = false)
     {
         if (!Repaint) return;
+        Label(KeyCap(r, face, pressed, glow), label, size, ink ?? C.Ink, TextAnchor.MiddleCenter, true);
+    }
+
+    // 방향 키캡: 글자 아래에 작은 방향 화살표 (게임 방법 화면의 WASD 키캡과 같은 모양)
+    public static void DirectionKey(Rect r, string label, float degrees, Color face, bool pressed = false,
+        int size = 30, Color? ink = null, bool glow = false)
+    {
+        if (!Repaint) return;
+        var top = KeyCap(r, face, pressed, glow);
+        var color = ink ?? C.Ink;
+        Label(new Rect(top.x, top.y, top.width, top.height * .68f), label, size, color, TextAnchor.MiddleCenter, true);
+        Arrow(new Vector2(top.center.x, top.y + top.height * .76f), top.height * .22f, degrees, color);
+    }
+
+    // 키캡 몸통을 그리고, 글자를 올릴 윗면 영역을 돌려준다.
+    static Rect KeyCap(Rect r, Color face, bool pressed, bool glow)
+    {
         const float lip = 6;
         float drop = pressed ? lip - 2 : 0;
         if (glow)
@@ -78,20 +95,17 @@ public static class MinigameSkin
         Tint(T.RoundFill, top, face);
         Tint(T.RoundFill, new Rect(top.x + 5, top.y + 4, top.width - 10, top.height * .35f), Color.white.WithAlpha(.35f));
         Tint(T.RoundLine, new Rect(r.x, r.y + drop, r.width, r.height - drop), C.Navy);
-        Label(top, label, size, ink ?? C.Ink, TextAnchor.MiddleCenter, true);
+        return top;
     }
 
-    // 방향 화살표. degrees: 0 = 위, 90 = 오른쪽
+    // 방향 화살표. degrees: 0 = 위, 90 = 오른쪽, 180 = 아래, 270 = 왼쪽
     public static void Arrow(Vector2 center, float size, float degrees, Color color)
     {
         if (!Repaint) return;
-        var matrix = GUI.matrix;
         var previous = GUI.color;
-        GUIUtility.RotateAroundPivot(degrees, center);
         GUI.color = color;
-        GUI.DrawTexture(new Rect(center.x - size / 2, center.y - size / 2, size, size), T.Arrow);
+        GUI.DrawTexture(new Rect(center.x - size / 2, center.y - size / 2, size, size), T.ArrowTo(degrees));
         GUI.color = previous;
-        GUI.matrix = matrix;
     }
 
     // 둥근 막대 게이지

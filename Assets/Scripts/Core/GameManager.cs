@@ -125,7 +125,7 @@ namespace MakingJam.Core
                 else if (CurrentRound == Round.Afternoon) return 5;
                 else return 6;
             }
-            if (State != GameState.Finished) return 3;
+            if (State != GameState.Finished || Outcome == GameOutcome.RoundFailed) return 3;
 
             if (PlayerInfo.score >= 6000) return 0;
             else if (PlayerInfo.score >= 5000) return 1;

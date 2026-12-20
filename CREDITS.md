@@ -37,6 +37,13 @@
 | 박수 종료 휘파람 6777 | `Assets/Resources/GameAudio` | Pixabay · [freesound_community](https://pixabay.com/sound-effects/film-special-effects-wolf-whistle-6777/) |
 | 구출 성공 환호 406646 | `Assets/Resources/GameAudio` | Pixabay · [DRAGON-STUDIO](https://pixabay.com/ko/sound-effects/사람들-crowd-cheer-406646/) |
 | Perfect 구출·관객 10명 이상 박수갈채 383901 | `Assets/Resources/GameAudio` | Pixabay · [vvqne](https://pixabay.com/ko/sound-effects/사람들-applause-383901/) |
+| S-47 라운드 시작, S-51 점수 집계·도장 | `Assets/Resources/GameAudio` | 팀 제공 · s47_round_1, s51_tally_1, s51_tally_2 |
+| S-08 뉴스 | `Assets/Resources/GameAudio` | Pixabay · [314320](https://pixabay.com/sound-effects/musical-breaking-news-intro-logo-314320/) |
+| S-09 평범한 시민 | `Assets/Resources/GameAudio` | Pixabay · [6347](https://pixabay.com/sound-effects/film-special-effects-wah-wah-sad-trombone-6347/) |
+| S-10 S급 | `Assets/Resources/GameAudio` | Pixabay · [146260](https://pixabay.com/sound-effects/musical-brass-fanfare-with-timpani-and-winchimes-reverberated-146260/), [6313](https://pixabay.com/sound-effects/musical-tada-fanfare-a-6313/), [406644](https://pixabay.com/sound-effects/people-crowd-cheer-and-applause-406644/), [6777](https://pixabay.com/sound-effects/film-special-effects-wolf-whistle-6777/) |
+| S-10 A급 | `Assets/Resources/GameAudio` | Pixabay · [189086](https://pixabay.com/sound-effects/film-special-effects-signature-189086/), [276819](https://pixabay.com/sound-effects/musical-fanfare-1-276819/), [14518](https://pixabay.com/sound-effects/people-deep-laugh-chucklemp3-14518/) |
+| S-10 B급 | `Assets/Resources/GameAudio` | Pixabay · [189086](https://pixabay.com/sound-effects/film-special-effects-signature-189086/), [185091](https://pixabay.com/sound-effects/film-special-effects-party-blower-1-185091/), [100659](https://pixabay.com/sound-effects/clap-100659/) |
+| S-50 연속 셔터 | `Assets/Resources/GameAudio` | Pixabay · [258413](https://pixabay.com/sound-effects/film-special-effects-camera-burst-shutter-sound-fujifilm-xt30ii-258413/) |
 
 ## 라이브러리 및 저작권 고지
 

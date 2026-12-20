@@ -37,9 +37,14 @@ namespace MakingJam.Core
         // passedScore >= 0이면 지난 라운드를 박수 1,000 이상으로 통과했다는 도장을 함께 찍는다.
         public void Show(Round round, int passedScore = -1)
         {
+            bool newCard = !Active || index != (int)round;
             index = (int)round;
             this.passedScore = passedScore;
-            if (passedScore >= 0) GameAudio.Play("s31_judge_1", .5f);
+            if (newCard)
+            {
+                GameAudio.Play("s47_round_1", .18f);
+                if (passedScore >= 0) GameAudio.Play("s31_judge_1", .5f);
+            }
             picture = Resources.Load<Texture2D>("RoundCuts/" + Images[index]);
             ambience.clip = Resources.Load<AudioClip>("RoundCuts/" + Sounds[index]);
             ambience.volume = 0;

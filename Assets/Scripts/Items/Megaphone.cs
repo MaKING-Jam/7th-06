@@ -31,6 +31,11 @@ namespace MakingJam.Items
         // 같은 프레임에 설치나 구출이 시작되면 해당 행동을 우선한다.
         void LateUpdate()
         {
+            if (readyAt > 0 && Time.time >= readyAt)
+            {
+                readyAt = 0;
+                if (game.State == GameState.Playing) GameAudio.Play("s18_ready_1", .3f);
+            }
             if (Input.GetKeyDown(CallKey)) TryUse();
         }
 

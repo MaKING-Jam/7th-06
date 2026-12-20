@@ -229,42 +229,9 @@ namespace MakingJam.NPC
             if (limits)
                 foreach (var r in limits.GetComponentsInChildren<SpriteRenderer>(true)) r.enabled = false;
 
-            // 플레이어가 지나갈 수 없는 맵 장애물. 주민 경로는 NpcGameplay.Routes가 피해 간다.
+            // 맵 외곽만 막고, 이전 버전에서 생성한 장식물 충돌체는 제거한다.
             var obstacles = Root("Town Obstacles");
             if (obstacles) UnityEngine.Object.DestroyImmediate(obstacles);
-            obstacles = new GameObject("Town Obstacles");
-            void Box(string name, Vector2 center, Vector2 size)
-            {
-                var go = new GameObject(name);
-                go.transform.SetParent(obstacles.transform);
-                go.transform.position = center;
-                go.AddComponent<BoxCollider2D>().size = size;
-            }
-            void Circle(string name, Vector2 center, float radius)
-            {
-                var go = new GameObject(name);
-                go.transform.SetParent(obstacles.transform);
-                go.transform.position = center;
-                go.AddComponent<CircleCollider2D>().radius = radius;
-            }
-            void Capsule(string name, Vector2 center, Vector2 size)
-            {
-                var go = new GameObject(name);
-                go.transform.SetParent(obstacles.transform);
-                go.transform.position = center;
-                var capsule = go.AddComponent<CapsuleCollider2D>();
-                capsule.direction = CapsuleDirection2D.Horizontal;
-                capsule.size = size;
-            }
-            Capsule("Fountain", new Vector2(-13.6f, -1.5f), new Vector2(2.6f, 1.3f));
-            // 점선 공사 현장은 플레이어도 들어갈 수 있게 막지 않는다.
-            Circle("Park tree", new Vector2(-15f, 2.55f), .45f);
-            Circle("Small tree", new Vector2(-7.8f, 2.55f), .3f);
-            Circle("Lower tree west", new Vector2(-8.05f, -3.35f), .3f);
-            Circle("Lower tree east", new Vector2(17.1f, -3.35f), .3f);
-            Circle("Planter west", new Vector2(-5.15f, -.45f), .25f);
-            Circle("Planter east", new Vector2(6.03f, -.45f), .25f);
-
             // 카메라: 맵 높이 12유닛 전체(건물 간판부터 차도까지)를 보여 준다.
             var cam = Root("Main Camera");
             if (cam)

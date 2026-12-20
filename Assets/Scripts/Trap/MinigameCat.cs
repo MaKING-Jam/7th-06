@@ -46,6 +46,7 @@ public class MinigameCat : MiniGame
         Timer.value = remainingTime / time_limit;
 
         if (!Input.GetKeyDown(KeyCode.Space)) return;
+        MakingJam.Core.GameAudio.Play("s28_tap_1", .25f);
         presses++;
         Progress.normalizedValue = (float)presses / Target;
         if (presses >= Target) EndGame();

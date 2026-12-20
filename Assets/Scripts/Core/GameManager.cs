@@ -21,10 +21,13 @@ namespace MakingJam.Core
         public event Action GameEnded;
 
         Vector2 spawn;
+        RoundCutscene cutscene;
 
         void Awake()
         {
             spawn = player.transform.position;
+            gameObject.AddComponent<GameAudio>();
+            cutscene = gameObject.AddComponent<RoundCutscene>();
             player.SetGameLocked(true);
         }
 
@@ -33,7 +36,7 @@ namespace MakingJam.Core
             if (State == GameState.Playing) return;
             player.GetComponent<Rigidbody2D>().position = spawn;
             State = GameState.Playing;
-            player.SetGameLocked(false);
+
             BeginRound(Round.Morning, morningSeconds);
         }
 
@@ -41,12 +44,20 @@ namespace MakingJam.Core
         {
             CurrentRound = round;
             RemainingSeconds = Mathf.Max(1f, seconds);
+            player.SetGameLocked(true);
+            cutscene.Show(round);
             RoundStarted?.Invoke(round);
         }
 
         void Update()
         {
             if (State != GameState.Playing) return;
+            if (cutscene.Active)
+            {
+                cutscene.Tick();
+                if (!cutscene.Active) player.SetGameLocked(false);
+                return;
+            }
             RemainingSeconds -= Time.deltaTime;
             if (RemainingSeconds > 0) return;
 
@@ -67,6 +78,7 @@ namespace MakingJam.Core
         public void EndGame()
         {
             if (State != GameState.Playing) return;
+            cutscene.Stop();
             State = GameState.Finished;
             RemainingSeconds = 0;
             player.SetGameLocked(true);

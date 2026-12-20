@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace MakingJam.Player
 {
     // Main 씬의 Ready 상태에서만 사용한다. 기존 EventSystem과 한글 글꼴을 공유한다.
-    public sealed class OpeningScreen : MonoBehaviour
+    public sealed partial class OpeningScreen : MonoBehaviour
     {
         const float CutSeconds = 3.6f, Fade = .8f;
         static readonly Color Ink = new Color32(17, 17, 17, 255);
@@ -151,7 +151,7 @@ namespace MakingJam.Player
             shadow.effectDistance = new Vector2(0, -8);
             shadow.effectColor = new Color(0, 0, 0, .25f);
             MenuButton("게임 시작", new Rect(415, 596, 216, 62), Yellow, StartPlay);
-            MenuButton("게임 방법", new Rect(649, 596, 216, 62), Paper, null);
+            MenuButton("게임 방법", new Rect(649, 596, 216, 62), Paper, OpenGuide);
             MenuButton("오프닝 다시 보기", new Rect(547, 668, 186, 32), Paper, Replay);
             Replay();
         }
@@ -189,7 +189,7 @@ namespace MakingJam.Player
             colors.disabledColor = new Color32(213, 214, 220, 255);
             button.colors = colors;
             button.interactable = action != null;
-            if (action != null) button.onClick.AddListener(action);
+            if (action != null) button.onClick.AddListener(() => { MakingJam.Core.GameAudio.Play("s52_button_1"); action(); });
         }
 
         void StartPlay()
@@ -221,6 +221,12 @@ namespace MakingJam.Player
             if (!game || game.State != GameState.Ready)
             {
                 Destroy(gameObject);
+                return;
+            }
+
+            if (guide)
+            {
+                UpdateGuide(Mathf.Min(.05f, Time.unscaledDeltaTime));
                 return;
             }
 

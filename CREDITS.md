@@ -17,7 +17,11 @@
 | 나눔스퀘어 네오 Bold | `Assets/Art/Fonts/NanumSquareNeo-Bold.otf` | NAVER Corp. · SIL Open Font License 1.1 (`Assets/Art/Fonts/OFL.txt`). WebGL에서 한글 표시용으로 포함 |
 | 바나나 껍질, 시야 부채꼴, 관객 원 | 코드 생성 | 팀 제작 |
 
-| 잠입·낮·밤 BGM 및 효과음 8종 | `Assets/Resources/GameAudio` | 팀 제공 Claude 생성 후보 S-02, 04, 14, 18, 19, 26, 28, 45, 49, 52 |
+| 잠입·낮·밤·긴장 BGM 및 효과음 9종 | `Assets/Resources/GameAudio` | 팀 제공 Claude 생성 후보 S-02, 04, 05, 14, 18, 19, 26, 28, 44, 45, 52, 53 |
+| 정의로 출동 호루라기 | `Assets/Resources/GameAudio` | Pixabay · [horror_house_music](https://pixabay.com/sound-effects/film-special-effects-police-whistle-fx-2-566722/) |
+| 풍선 손 뻗기 176649 | `Assets/Resources/GameAudio` | Pixabay · [floraphonic](https://pixabay.com/sound-effects/film-special-effects-cartoon-slide-whistle-up-1-176649/) |
+| 바나나 타이밍 입력 | `Assets/Resources/GameAudio` | Pixabay · [DRAGON-STUDIO](https://pixabay.com/sound-effects/clean-minimal-pop-467466/) |
+| 풍선 사고 울음 | `Assets/Resources/GameAudio` | Pixabay · [voiceofruthie](https://pixabay.com/sound-effects/people-crying-338200/) |
 | 발소리 47664 · 꾸미기 40116 | `Assets/Resources/GameAudio` | Pixabay · [freesound_community](https://pixabay.com/ko/users/freesound_community-46691455/) |
 | 바나나 놓기 218569 | `Assets/Resources/GameAudio` | Pixabay · [floraphonic](https://pixabay.com/ko/users/floraphonic-38928062/) |
 | 미끄러짐 03 352451 | `Assets/Resources/GameAudio` | Pixabay · [Universfield](https://pixabay.com/ko/users/universfield-28281460/) |
@@ -26,7 +30,12 @@
 | 아침·낮·밤 전환 그림 | `Assets/Resources/RoundCuts` | 팀 프로토타입 2200의 `assets/sc/round_*.webp` 3장 |
 | 아침 새소리·낮 인파 | `Assets/Resources/RoundCuts` | freesound_community · Pixabay [Quiet Town Ambience](https://pixabay.com/sound-effects/nature-quiet-town-ambience-31063/), [Happy Crowd at Interval](https://pixabay.com/sound-effects/city-happy-crowd-at-interval-23485/) |
 | 밤 귀뚜라기 | `Assets/Resources/RoundCuts` | blender_abstract · Pixabay [Crickets](https://pixabay.com/sound-effects/nature-crickets-395138/) |
-| 박수갈채 383901 | `Assets/Resources/GameAudio` | Pixabay · [vvqne](https://pixabay.com/ko/sound-effects/사람들-applause-383901/) |
+| 연쇄 충돌 1~8단계 | `Assets/Resources/GameAudio` | 팀 제공 · `sfx_combo_01_do.wav` ~ `sfx_combo_08_mi3.wav` |
+| 주민 기절 140378 | `Assets/Resources/GameAudio` | Pixabay · [Universfield](https://pixabay.com/sound-effects/film-special-effects-cartoon-spring-boing-140378/) |
+| 확성기 | `Assets/Resources/GameAudio` | 팀 제공 · `sfx_megaphone.wav` (고음 구간 음량 조정) |
+| 박수 종료 휘파람 6777 | `Assets/Resources/GameAudio` | Pixabay · [freesound_community](https://pixabay.com/sound-effects/film-special-effects-wolf-whistle-6777/) |
+| 구출 성공 환호 406646 | `Assets/Resources/GameAudio` | Pixabay · [DRAGON-STUDIO](https://pixabay.com/ko/sound-effects/사람들-crowd-cheer-406646/) |
+| Perfect 구출·관객 10명 이상 박수갈채 383901 | `Assets/Resources/GameAudio` | Pixabay · [vvqne](https://pixabay.com/ko/sound-effects/사람들-applause-383901/) |
 
 ## 라이브러리 및 저작권 고지
 

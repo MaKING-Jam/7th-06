@@ -16,6 +16,7 @@ public abstract class MiniGame : MonoBehaviour, IMiniGame
     const float PopSeconds = .22f, FlashSeconds = .25f;
     const float StampSeconds = .8f, PerfectStampSeconds = .45f;
 
+    public event System.Action<string> ResultShown;
     public event System.Action<string> Finished;
 
     protected bool BoardOpen { get; private set; }
@@ -63,6 +64,7 @@ public abstract class MiniGame : MonoBehaviour, IMiniGame
     {
         bool perfect = result == RescueResult.Perfect;
         stamped = result;
+        ResultShown?.Invoke(result);
         stampedAt = Time.unscaledTime;
         if (!perfect) MakingJam.Core.GameAudio.Play(result == RescueResult.Good ? "s31_judge_2" : "s31_judge_3", .55f);
         yield return new WaitForSecondsRealtime(perfect ? PerfectStampSeconds : StampSeconds);

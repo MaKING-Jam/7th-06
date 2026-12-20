@@ -47,13 +47,18 @@ namespace MakingJam.Player
         void CloseGuide()
         {
             Destroy(guide.gameObject);
+            MakingJam.Core.GameAudio.Play("s52_button_1");
             guide = null;
             menu.gameObject.SetActive(true);
         }
 
         void ShowSheet(int number)
         {
-            if (guide) Destroy(guide.gameObject);
+            if (guide)
+            {
+                MakingJam.Core.GameAudio.Play("s52_button_1");
+                Destroy(guide.gameObject);
+            }
             guide = Place(stage, "Guide " + number, 0, 0, 1280, 720);
             sheet = number;
             presses = moves = 0;

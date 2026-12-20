@@ -57,9 +57,14 @@ namespace MakingJam.NPC
         public Phase PhaseOf(NpcQuest quest) => slots[(int)quest].Phase;
         public float CooldownOf(NpcQuest quest) => Mathf.Max(0, slots[(int)quest].ReadyAt - director.Now);
 
+        IncidentAudio incidentAudio;
+        float nextNotice;
+        int strikeFrame = -1;
+
         internal void Connect(PlayerController target, Transform[] stops)
         {
             director = GetComponent<NpcDirector>();
+            incidentAudio = gameObject.AddComponent<IncidentAudio>();
             player = target;
             var panel = FindFirstObjectByType<PlayerSandbox>();
             if (panel && panel.player == player)
@@ -90,6 +95,7 @@ namespace MakingJam.NPC
                 install.Finish = ok => FinishPlacement(quest, trap.transform.position, ok);
                 trap.TryCatchResident = actor => TryCatch(index, actor);
                 solve.CanStart = () => StartRescue(quest);
+                solve.Graded = grade => PlayRescueSound(quest, grade);
                 solve.ClapStarted = () => OnClapStarted(quest);
                 solve.Finished = (id, ok) => Finish(quest, ok != RescueResult.Miss ? Outcome.Player : Outcome.Miss);
             }
@@ -103,7 +109,7 @@ namespace MakingJam.NPC
             director.WitnessStarted += OnWitness;
             director.ComboScored += OnCombo;
             director.InstallationChanged += player.SetInstalling;
-            director.AlertRaised += Show;
+            director.AlertRaised += Notify;
             player.BananaRequested += OnBanana;
             megaphone.Used += Call;
             game.RoundStarted += OnRound;
@@ -114,6 +120,7 @@ namespace MakingJam.NPC
 
         void OnDestroy()
         {
+            if (director) director.AlertRaised -= Notify;
             if (rescueShade) Destroy(rescueShade.gameObject);
             if (nightMask) Destroy(nightMask);
             if (bananaIcon) Destroy(bananaIcon);
@@ -124,6 +131,14 @@ namespace MakingJam.NPC
         }
 
         void Show(string text) { Message = text; MessageUntil = Time.time + 1.9f; }
+
+        void Notify(string text)
+        {
+            Show(text);
+            if (strikeFrame == Time.frameCount || Time.time < nextNotice) return;
+            nextNotice = Time.time + .4f;
+            GameAudio.Play("s53_notify_1", .23f);
+        }
 
         void OnRound(Round round)
         {
@@ -147,6 +162,7 @@ namespace MakingJam.NPC
         // 라운드가 바뀌면 진행 중인 사고·증거·쿨타임과 반복 페널티를 모두 비운다.
         void ResetActions()
         {
+            incidentAudio.ResetSounds();
             foreach (var trap in traps)
             {
                 if (!trap) continue;
@@ -183,6 +199,7 @@ namespace MakingJam.NPC
         void OnDetected(NpcAgent actor, NpcQuest? quest)
         {
             if (!Playing) return;
+            strikeFrame = Time.frameCount;
             Strikes++;
             GameAudio.Play("s45_caught_1");
             StrikeChanged?.Invoke(Strikes);
@@ -260,12 +277,12 @@ namespace MakingJam.NPC
         {
             if (!Playing || !player.CanAct || solving.HasValue || cleaning.HasValue) return false;
             var slot = slots[(int)quest];
-            if (slot.Phase == Phase.Evidence) { Show("증거부터 치워야 해요"); return false; }
+            if (slot.Phase == Phase.Evidence) { Notify("증거부터 치워야 해요"); return false; }
             if (quest != NpcQuest.Banana && SpaceTarget() != quest) return false;
             bool relocate = quest == NpcQuest.Banana && slot.Phase == Phase.Placed && director.TrapArmed;
             if (slot.Phase != Phase.Idle && !relocate) return false;
             float wait = slot.ReadyAt - director.Now;
-            if (wait > 0) { Show($"다시 쓰려면 {Mathf.CeilToInt(wait)}초"); return false; }
+            if (wait > 0) { Notify($"다시 쓰려면 {Mathf.CeilToInt(wait)}초"); return false; }
             if (!director.BeginSetup(quest)) return false;
             GameAudio.Play("freesound_community-086374_shaken-bush-40116", .35f);
             return true;
@@ -367,6 +384,7 @@ namespace MakingJam.NPC
             slot.Phase = Phase.Incident;
             slot.Incident = incident;
             GameAudio.Play("s19_alarm_1", .3f);
+            if (incident.Quest == NpcQuest.Balloon) incidentAudio.StartCrying();
             if (incident.Quest == NpcQuest.Cat) GameAudio.Play("sound_garage-cat-meow-8-fx-306184");
             if (incident.Quest == NpcQuest.Ladder) GameAudio.Play("dragon-studio-door-opening-397990");
             slot.Site = incident.Position;
@@ -406,9 +424,19 @@ namespace MakingJam.NPC
         {
             var slot = slots[(int)incident.Quest];
             if (slot.Incident != incident) return;
+            if (incident.Quest == NpcQuest.Balloon) incidentAudio.StopCrying();
             if (solving == incident.Quest) EndMinigame();
             LeaveEvidence(incident.Quest, false, 0);
-            Show("주민이 스스로 일어났어요");
+            Notify("주민이 스스로 일어났어요");
+        }
+
+        // 판정 순간에 소리만 내고, 점수는 기존대로 박수 유도 종료 시 계산한다.
+        void PlayRescueSound(NpcQuest quest, string grade)
+        {
+            if (grade != RescueResult.Perfect && grade != RescueResult.Good) return;
+            var slot = slots[(int)quest];
+            if (slot.Phase != Phase.Incident || slot.Incident == null || slot.Incident.Resolved) return;
+            GameAudio.Cheer(slot.Incident.Audience, grade == RescueResult.Perfect);
         }
 
         // 먼저 끝난 결과만 관객을 가진다. 늦게 들어온 미니게임 콜백은 다시 점수를 내지 못한다.
@@ -417,6 +445,7 @@ namespace MakingJam.NPC
             var slot = slots[(int)quest];
             var incident = slot.Incident;
             if (slot.Phase != Phase.Incident || incident == null || incident.Resolved) return;
+            if (quest == NpcQuest.Balloon) incidentAudio.StopCrying();
             int audience = incident.Audience;
             var cheering = result == Outcome.Player ? AudienceOf(incident) : null;
             // 정의로 근처 배수: 구출한 순간 정의로와 220px 안 ×2, 450px 안 ×1.5
@@ -431,7 +460,6 @@ namespace MakingJam.NPC
             Show(result == Outcome.Officer ? $"정의로 구출 성공 · 관객 {audience}명" :
                 result == Outcome.Player ? $"구출! 관객 {audience}명 · 박수 ×{factor:0.##}" :
                 $"아슬아슬 구출 · 관객 {audience}명");
-            if (result == Outcome.Player) GameAudio.Applaud(audience);
             RescueEnded?.Invoke(quest, result, audience, factor);
             slot.Points += clap.CalculateScore(audience, factor);
         }
@@ -482,6 +510,7 @@ namespace MakingJam.NPC
         void OnEvidenceFound(NpcQuest quest)
         {
             if (!Playing || slots[(int)quest].Phase != Phase.Evidence) return;
+            GameAudio.Play("s44_clue_1", .28f);
             director.RegisterStrike(director.Officer, quest, "정의로가 증거를 찾았습니다!");
         }
 
@@ -523,7 +552,10 @@ namespace MakingJam.NPC
                 if (Time.time - startedAt > TimingSeconds) Finish(NpcQuest.Banana, Outcome.Miss);
                 else if (Input.GetKeyDown(KeyCode.Space))
                 {
+                    GameAudio.PlayBananaPop();
                     float off = Mathf.Abs(TimingPosition - .5f);
+                    if (off <= TimingGood) PlayRescueSound(NpcQuest.Banana,
+                        off <= TimingPerfect ? RescueResult.Perfect : RescueResult.Good);
                     Finish(NpcQuest.Banana, off <= TimingGood ? Outcome.Player : Outcome.Miss);
                     if (off <= TimingPerfect) CutIn.Show(CutIn.Kind.Perfect, NpcQuest.Banana);
                 }
@@ -561,7 +593,7 @@ namespace MakingJam.NPC
                     var quest = cleaning.Value;
                     cleanupProgress = 0;
                     ClearEvidence(quest);
-                    Show("증거 제거 · 20초 후 재사용");
+                    Notify("증거 제거 · 20초 후 재사용");
                 }
             }
             else cleanupProgress = Mathf.Max(0, cleanupProgress - Time.deltaTime / NpcTuning.CleanupSeconds);

@@ -35,6 +35,7 @@ namespace MakingJam.NPC
         public event Action<NpcAgent> WitnessStarted;
         public event Action<NpcIncident> IncidentExpired;
         public event Action<NpcQuest> EvidenceFound;
+        public event Action ResidentStunned;
         public int ObserverCount { get; private set; }
         public bool OfficerObserving { get; private set; }
         public bool CleaningEvidence => Installing && attempt.Cleanup;
@@ -365,6 +366,8 @@ namespace MakingJam.NPC
                 bool hearing = remaining > 0 && hornRate > 0 &&
                     !resident.Brain.IsWitness && !resident.Brain.Incapacitated;
                 var result = resident.Step(dt, player, GainFor(resident), station, holdDecay: hearing);
+                if (before == NpcState.Sliding && resident.Brain.State == NpcState.Stunned)
+                    ResidentStunned?.Invoke();
                 if (before != NpcState.Witness && resident.Brain.State == NpcState.Witness)
                 {
                     // 증거 치우기를 여러 명이 봤으면 먼저 본 한 명만 신고하러 간다.

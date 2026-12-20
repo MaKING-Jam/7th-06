@@ -45,6 +45,7 @@ namespace MakingJam.Items
                 !player.CanAct || CooldownRemaining > 0f) return false;
 
             readyAt = Time.time + cooldownSeconds;
+            GameAudio.Play("sfx_megaphone");
             Used?.Invoke(player.GetComponent<Rigidbody2D>().position, radius, suspicionIncrease);
             return true;
         }

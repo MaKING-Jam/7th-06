@@ -102,14 +102,14 @@ namespace MakingJam.Player
                 TextAnchor.MiddleLeft, true, true);
             if (r.NewRecord) DrawNewRecord(new Vector2(b.xMax - pad - 70, b.y + 58), age);
 
-            float column = (b.width - 2 * pad - 20) / 2, left = b.x + pad, right = left + column + 20;
+            float column = (art.RowsRight - b.x - 2 * pad - 20) / 2, left = b.x + pad, right = left + column + 20;
             float y = b.y + 138, y2 = y;
             Row(ref y, left, column, "개인 최고", $"{r.Best:N0}");
             Row(ref y, left, column, "생존 시간", GameManager.Clock(r.SurvivedSeconds));
             Row(ref y2, right, column, "도달 일차", $"{r.DayReached}일차 {GameManager.TimeName(r.TimeReached)}");
             Row(ref y2, right, column, "구출 성공", $"{r.Rescues}회");
 
-            S.Label(new Rect(b.x, b.yMax - 26, b.width, 22),
+            S.Label(new Rect(b.x, b.yMax - 26, art.RowsRight - b.x, 22),
                 $"정의로에게 {ChallengeMode.MaxStrikes}번 들켜 막을 내렸다!", 14, C.Coral);
         }
 

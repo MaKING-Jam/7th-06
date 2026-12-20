@@ -137,8 +137,6 @@ namespace MakingJam.NPC
                 cooldown > 0 ? $"재사용 {Mathf.CeilToInt(cooldown)}초" : "꾹 눌러 설치";
             ItemCard(y + 81, true, status, cooldown, NpcTuning.DeviceCooldown);
             GUI.matrix = previous;
-            if (director.AudienceCount > 0)
-                Note(54, 61, $"관객 {director.AudienceCount}명", Tone.Info, 104, 12, compact: true);
         }
     }
 }

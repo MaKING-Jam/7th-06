@@ -55,11 +55,18 @@ namespace MakingJam.Player
             if (game)
             {
                 game.RoundStarted += OnRoundStarted;
-                game.GameEnded += ResetPractice;
+                game.GameEnded += OnGameEnded;
             }
         }
 
         void OnRoundStarted(Round round) => ResetPractice();
+
+        // 엔딩·결과 화면 Canvas가 점수판 Canvas보다 아래 정렬이라, 끝나면 점수판을 내린다.
+        void OnGameEnded()
+        {
+            ResetPractice();
+            if (clap) clap.ShowScore(false);
+        }
 
         void ResetPractice()
         {
@@ -93,7 +100,7 @@ namespace MakingJam.Player
             if (game)
             {
                 game.RoundStarted -= OnRoundStarted;
-                game.GameEnded -= ResetPractice;
+                game.GameEnded -= OnGameEnded;
             }
             ResetPractice();
         }

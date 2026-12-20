@@ -277,6 +277,23 @@ namespace MakingJam.NPC
             return wait > 0 ? $"쿨타임 {Mathf.CeilToInt(wait)}초" : "Space 꾹 연출하기";
         }
 
+        // 사고마다 그 자리에 모인 관객 수를 띄운다. 지금 고른 사고는 아래 구출 안내에 함께 적는다.
+        void DrawAudience(Camera cam, NpcQuest? target)
+        {
+            bool hinted = target.HasValue && !timing && !placingBanana;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (i > 0 && !traps[i - 1]) continue;
+                var slot = slots[i];
+                if (slot.Phase != Phase.Incident || slot.Incident == null) continue;
+                if (hinted && target == (NpcQuest)i) continue;
+                Vector2 world = InteractionPoint(i);
+                if (!VisibleAtNight(world) || !OnScreen(cam, world)) continue;
+                Vector2 p = ScreenPoint(cam, world);
+                Note(p.x, p.y, $"관객 {slot.Incident.Audience}명", Tone.Info, 120, 12, compact: true, nearTarget: true);
+            }
+        }
+
         void DrawAction(Camera cam, NpcQuest? target)
         {
             if (placingBanana) DrawPeel(ScreenPoint(cam, bananaPreview), true);
@@ -296,8 +313,7 @@ namespace MakingJam.NPC
                      Vector2.Distance(player.transform.position, world) <= NpcTuning.Px(260)))
                     GroundMarker(p);
             }
-            if (Night)
-                Shade(new Rect(0, 0, Width, Height), ScreenPoint(cam, player.transform.position), SightSize(cam));
+            DrawAudience(cam, target);
             if (target.HasValue && !timing && !placingBanana)
             {
                 int i = (int)target.Value;
@@ -340,10 +356,9 @@ namespace MakingJam.NPC
                 }
                 var cam = Camera.main;
                 if (!cam) return;
-                // 장치 구출 미니게임은 각자 판(조작법 포함)을 그린다. 밤에는 판 뒤에 야간 시야만 깐다.
+                // 장치 구출 미니게임은 각자 판(조작법 포함)을 그린다. 밤 시야는 LateUpdate의 UGUI 층이 판 뒤에 깐다.
                 if (solving.HasValue)
                 {
-                    Shade(new Rect(0, 0, Width, Height), ScreenPoint(cam, player.transform.position), SightSize(cam));
                     if (timing || bananaGrade != null) DrawTimingBoard();
                     return;
                 }

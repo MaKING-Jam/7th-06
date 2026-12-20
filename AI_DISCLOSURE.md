@@ -1,8 +1,8 @@
-# 아임영웅 생성형 AI 활용 내역
+# 영웅은 셀프입니다 · 생성형 AI 활용 내역
 
-제7회 MaKING Jam 6팀 · 영웅은 셀프입니다 · 2차 미션 중간 점검
+제7회 MaKING Jam · 6팀 아임영웅
 
-현재까지 팀원별로 사용한 생성형 AI 도구와 활용 내역을 정리했습니다. 생성형 AI를 사용하지 않은 경우 **사용하지 않음**으로 표시합니다.
+팀원이 기록한 생성형 AI 활용 범위와 직접 결정하거나 검토한 내용을 정리했습니다. [게임 소개와 조작법](README.md) · [제작진 및 리소스 출처](CREDITS.md)
 
 ## 김다임
 
@@ -45,3 +45,17 @@
 | ChatGPT (Codex) | 맵·UI 프로그래밍 | 햇살동 맵에 장애물과 장치 배치, 미니맵에 미션 위치 표시, 주민의 의심 게이지와 신고·출동 알림 구현 | 공사 현장에 진입할 수 있도록 이동 범위 수정. Space 키 안내와 진행도를 한곳에 표시하고 야간 구출 중에도 기존 시야 유지 |
 | ChatGPT (Codex) | 그래픽·연출 | HUD 패널·아이콘과 시간대별 리본 수정, 고양이가 나뭇가지로 뛰어가는 장면과 꼬마가 풍선을 놓치는 장면 구현 | HUD 그래픽의 선 굵기를 통일하고 고양이가 왼쪽 가지에서 떨도록 동작 조정. 꼬마는 풍선 가판대 옆에 배치 |
 | ChatGPT (이미지 생성) | README 이미지 제작 | 게임 로고에서 잘린 글자와 망토를 보완하고 팀의 손그림 초안을 바탕으로 공연 초대장 제작 | 팀에서 작성한 홍보 문구와 단원 명단을 초대장에 반영. 보완한 로고는 README에만 사용 |
+
+## 문서 정리
+
+| 생성형 AI 도구 | 활용 분야 | 활용 내용 |
+| --- | --- | --- |
+| ChatGPT (Codex) | README 및 AI 활용 내역 갱신 | GitHub main의 커밋과 Unity 씬·스크립트를 대조해 구출 조작, 박수 정산, 엔딩, 무한 모드와 WebGL 빌드 방법을 정리하고 팀원별 기존 활용 기록을 검토 |
+
+### 문서 작성에 참고한 변경 이력
+
+[PR #97 병합 시점](https://github.com/MaKING-Jam/7th-06/commit/65c9bbc300d16f419607b0ebe53b442a124ee9ba)을 기준으로 확인했습니다. 아래 링크는 기능 변경을 확인하기 위한 자료입니다. 커밋 작성자만으로 AI 사용 여부나 도구를 추정하지 않았습니다.
+
+- **구출과 점수** · [미니게임 조작과 연출](https://github.com/MaKING-Jam/7th-06/commit/881ec99c2ab7de40ce47b4a1ed9a6bf79a6e94b1), [들킨 사고의 점수 회수](https://github.com/MaKING-Jam/7th-06/commit/75e8ab98bc07b699d48f6ce78f5e52cb5e52e1a0), [바나나 박수 정산](https://github.com/MaKING-Jam/7th-06/commit/4e28182b18c0b254eaf8013d3a3ce0c29d4b31f7)
+- **게임 진행과 화면** · [무한 모드와 기록 저장](https://github.com/MaKING-Jam/7th-06/commit/525b640cd9fc3dd4da21101266767ebaafe21c97), [일시정지 중 판정 처리](https://github.com/MaKING-Jam/7th-06/commit/5516af647bb476042668858d66d4c8a91e0b0440), [야간 점수판과 사고별 관객 수](https://github.com/MaKING-Jam/7th-06/commit/7beb63c09d5cc0442779a514e9423a95e4aaae45)
+- **실행과 배포** · [라운드별 제한 시간](https://github.com/MaKING-Jam/7th-06/commit/910acd7dd133641cfba6d009abecdd06313025ae), [itch.io용 WebGL 빌드와 로직 검사](https://github.com/MaKING-Jam/7th-06/commit/a5921009948a815c9b0304b428d8f0bb5b064dd9)

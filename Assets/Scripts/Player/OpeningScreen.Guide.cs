@@ -66,7 +66,7 @@ namespace MakingJam.Player
                 sheet == 4 ? new Color32(255, 137, 110, 255) : new Color32(111, 193, 249, 255);
 
             Box(guide, new Rect(0, 0, 1280, 720), Paper);
-            Label(guide, GuideKeywords(Titles[sheet - 1]), new Rect(145, 13, 990, 56), 35, Ink);
+            Label(guide, GuideKeywords(Titles[sheet - 1]), new Rect(145, 13, 990, 56), 35, Ink, true);
             Label(guide, "ESC  닫기", new Rect(1110, 20, 150, 38), 19, Navy);
             if (number > 1) Label(guide, "왼쪽 방향키  이전 페이지", new Rect(34, 662, 260, 40), 17, Navy);
             for (int i = 1; i <= 8; i++)
@@ -155,7 +155,7 @@ namespace MakingJam.Player
                 after.alpha = 0;
             }
             Box(guide, new Rect(870, 100, 382, 280), Ink, true);
-            Label(guide, GuideKeywords(heading, true), new Rect(878, 114, 366, 50), 30, Yellow);
+            Label(guide, GuideKeywords(heading, true), new Rect(878, 114, 366, 50), 30, Yellow, true);
             var copy = Label(guide, GuideKeywords(body, true), new Rect(877, 170, 368, 199), 21, Color.white);
             copy.lineSpacing = 1.3f;
             copy.resizeTextForBestFit = true;
@@ -312,7 +312,7 @@ namespace MakingJam.Player
                 int x = 68 + i * 392;
                 Box(guide, new Rect(x, 100, 374, 214), Ink);
                 GuideArt(art[i], new Rect(x + 4, 104, 366, 206));
-                Label(guide, $"0{i + 1}   {names[i]}", new Rect(x, 326, 374, 59), 32, i == 1 ? Red : Navy);
+                Label(guide, $"0{i + 1}   {names[i]}", new Rect(x, 326, 374, 59), 32, i == 1 ? Red : Navy, true);
                 Label(guide, GuideKeywords(hints[i]), new Rect(x, 383, 374, 86), 23, Ink);
             }
             Box(guide, new Rect(68, 496, 1158, 72), Yellow, true);

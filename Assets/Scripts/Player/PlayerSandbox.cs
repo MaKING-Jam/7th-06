@@ -71,12 +71,17 @@ namespace MakingJam.Player
             ResetPractice();
         }
 
+        GUIStyle titleLabel;
+
+        // 종료 화면 제목: 큰 제목 글꼴(KBO 다이아고딕)
         void Badge(Rect rect, string text, Color color)
         {
             GUI.color = new Color(0.035f, 0.06f, 0.14f, 0.96f);
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
             GUI.color = color;
-            GUI.Label(rect, text, label);
+            titleLabel ??= new GUIStyle(label) { font = MakingJam.NPC.GameFont.Title(), fontStyle = FontStyle.Normal };
+            titleLabel.fontSize = Mathf.RoundToInt(label.fontSize * 1.25f);
+            GUI.Label(rect, text, titleLabel);
             GUI.color = Color.white;
         }
 

@@ -119,7 +119,7 @@ public sealed class ClapBoard
         var area = new Rect(card.xMax - 170, card.y + 118, 150, 70);
         var matrix = GUI.matrix;
         GUIUtility.ScaleAroundPivot(Vector2.one * (1 + bump * .25f), area.center);
-        S.Label(area, claps.ToString(), 54, claps > 0 ? C.Gold : C.Muted, TextAnchor.MiddleCenter, true);
+        S.Label(area, claps.ToString(), 54, claps > 0 ? C.Gold : C.Muted, TextAnchor.MiddleCenter, true, true);
         GUI.matrix = matrix;
         S.Label(new Rect(area.x, area.yMax - 4, area.width, 22), "번 짝짝!", 15, C.Ink);
         S.Label(new Rect(area.x, area.yMax + 18, area.width, 22), $"박수 +{bonus * 100:0}%", 16,

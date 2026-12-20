@@ -7,7 +7,7 @@ namespace MakingJam.NPC
     {
         Texture2D frames;
         readonly Texture2D[] ribbons = new Texture2D[3];
-        GUIStyle hudText;
+        GUIStyle hudText, hudTitle;
         static readonly Color Navy = new Color32(16, 23, 51, 255);
         static readonly string[] Times = { "아침", "낮", "밤" };
         static readonly string[] Places = { "상가 거리", "공원", "공사장" };
@@ -22,16 +22,18 @@ namespace MakingJam.NPC
         }
 
         // 화면 픽셀 크기로 직접 그려 소수 배율에서 글자가 번지지 않게 한다.
-        void HudLabel(Rect r, string text, int size, Color color)
+        // title: 큰 제목 글꼴(KBO 다이아고딕)
+        void HudLabel(Rect r, string text, int size, Color color, bool title = false)
         {
+            var style = title ? hudTitle : hudText;
             float s = HudScale;
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.identity;
-            hudText.fontSize = Mathf.RoundToInt(size * s);
-            hudText.normal.textColor = color;
+            style.fontSize = Mathf.RoundToInt(size * s);
+            style.normal.textColor = color;
             // 마우스를 올려도 호버 색으로 바뀌지 않게 normal 상태로 그리고, 넘친 글자를 자르지 않는다.
-            hudText.clipping = TextClipping.Overflow;
-            hudText.Draw(new Rect(Mathf.Round(r.x * s), Mathf.Round(r.y * s),
+            style.clipping = TextClipping.Overflow;
+            style.Draw(new Rect(Mathf.Round(r.x * s), Mathf.Round(r.y * s),
                 Mathf.Round(r.width * s), Mathf.Round(r.height * s)), new GUIContent(text), false, false, false, false);
             GUI.matrix = matrix;
         }
@@ -53,7 +55,7 @@ namespace MakingJam.NPC
             GUI.DrawTexture(new Rect(center - 148, Top, 296, 81), ribbons[index]);
             Slice(frames, new Rect(735, 144, 200, 71), new Rect(center - 100, Top + 81, 200, 71));
             HudLabel(new Rect(center - 1, Top, 86, 82), Times[index], 34,
-                game.CurrentRound == Round.Night ? Gold : Navy);
+                game.CurrentRound == Round.Night ? Gold : Navy, true);
             int time = Mathf.Max(0, Mathf.CeilToInt(game.RemainingSeconds));
             HudLabel(new Rect(center - 11, Top + 96, 90, 48), $"{time / 60}:{time % 60:00}", 30, Navy);
         }
@@ -111,6 +113,7 @@ namespace MakingJam.NPC
             if (Event.current.type != EventType.Repaint) return;
             if (!frames) frames = Resources.Load<Texture2D>("HudFrames");
             hudText ??= new GUIStyle { font = GameFont.Get(), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            hudTitle ??= new GUIStyle { font = GameFont.Title(), alignment = TextAnchor.MiddleCenter };
             var previous = GUI.matrix;
             float scale = HudScale;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));

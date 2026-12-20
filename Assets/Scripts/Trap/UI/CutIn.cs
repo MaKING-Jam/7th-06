@@ -168,7 +168,7 @@ public sealed class CutIn : MonoBehaviour
         float x = kind == Kind.Perfect ? frame.x + 26 : frame.xMax - width - 26;
         var area = new Rect(x, frame.y - 30, width, 70);
         S.Round(area, Color.white, true);
-        S.Label(area, bubble, 28, C.Ink);
+        S.Label(area, bubble, 28, C.Ink, TextAnchor.MiddleCenter, false, true);
     }
 
     void DrawCaption(Rect frame)
@@ -177,6 +177,6 @@ public sealed class CutIn : MonoBehaviour
         var tag = new Rect(frame.xMax - 400, frame.yMax - 34, 380, 54);
         bool perfect = kind == Kind.Perfect;
         S.Round(tag, new Color32(17, 17, 17, 255));
-        S.Label(tag, label, 28, perfect ? C.Gold : Color.white, TextAnchor.MiddleCenter, perfect);
+        S.Label(tag, label, 28, perfect ? C.Gold : Color.white, TextAnchor.MiddleCenter, perfect, true);
     }
 }

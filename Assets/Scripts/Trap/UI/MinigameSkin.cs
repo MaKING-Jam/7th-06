@@ -14,7 +14,7 @@ public static class MinigameSkin
 
     static Matrix4x4 savedMatrix;
     static Color savedColor;
-    static GUIStyle text;
+    static GUIStyle text, titleText;
 
     public static bool Repaint => Event.current != null && Event.current.type == EventType.Repaint;
 
@@ -52,12 +52,12 @@ public static class MinigameSkin
     static void TitlePlate(Rect card, string title)
     {
         const int size = 22;
-        float width = Mathf.Max(220, Measure(title, size) + 70);
+        float width = Mathf.Max(220, Measure(title, size, true) + 70);
         var head = new Rect(card.center.x - width / 2, card.y - 22, width, 46);
         T.Plate.Draw(head, false, false, false, false);
         Fill(new Rect(head.x + 9, head.center.y - 2, 4, 4), C.Gold);
         Fill(new Rect(head.xMax - 13, head.center.y - 2, 4, 4), C.Gold);
-        Label(head, title, size, C.Cream, TextAnchor.MiddleCenter, true);
+        Label(head, title, size, C.Cream, TextAnchor.MiddleCenter, true, true);
     }
 
     // ── 부품 ──────────────────────────────────────────────────
@@ -154,7 +154,8 @@ public static class MinigameSkin
         float scale = Mathf.Lerp(1.8f, 1f, EaseOutBack(Mathf.Clamp01(age * 4f)));
         var matrix = GUI.matrix;
         GUIUtility.ScaleAroundPivot(new Vector2(scale, scale), center);
-        Label(new Rect(center.x - 150, center.y - 30, 300, 60), result.ToUpperInvariant() + "!", 40, C.Of(result), TextAnchor.MiddleCenter, true);
+        Label(new Rect(center.x - 150, center.y - 30, 300, 60), result.ToUpperInvariant() + "!", 40, C.Of(result),
+            TextAnchor.MiddleCenter, true, true);
         GUI.matrix = matrix;
     }
 
@@ -204,10 +205,12 @@ public static class MinigameSkin
     // ── 글자 ──────────────────────────────────────────────────
 
     // 960×540을 늘리면 글자가 번지므로 실제 화면 픽셀 크기로 다시 그린다. outline이면 외곽선을 두른다.
-    public static void Label(Rect area, string value, int size, Color color, TextAnchor anchor = TextAnchor.MiddleCenter, bool outline = false)
+    // title: 큰 제목 글꼴(KBO 다이아고딕)로 그린다.
+    public static void Label(Rect area, string value, int size, Color color, TextAnchor anchor = TextAnchor.MiddleCenter,
+        bool outline = false, bool title = false)
     {
         if (!Repaint || string.IsNullOrEmpty(value)) return;
-        var style = TextStyle();
+        var style = TextStyle(title);
         style.alignment = anchor;
         var content = new GUIContent(value);
         if (outline)
@@ -216,14 +219,13 @@ public static class MinigameSkin
             for (int dx = -1; dx <= 1; dx++)
             for (int dy = -1; dy <= 1; dy++)
                 if (dx != 0 || dy != 0)
-                    Crisp(new Rect(area.x + dx * 1.4f, area.y + dy * 1.4f, area.width, area.height), content, size, edge);
+                    Crisp(style, new Rect(area.x + dx * 1.4f, area.y + dy * 1.4f, area.width, area.height), content, size, edge);
         }
-        Crisp(area, content, size, color);
+        Crisp(style, area, content, size, color);
     }
 
-    static void Crisp(Rect area, GUIContent content, int size, Color color)
+    static void Crisp(GUIStyle style, Rect area, GUIContent content, int size, Color color)
     {
-        var style = TextStyle();
         var matrix = GUI.matrix;
         Vector2 min = matrix.MultiplyPoint3x4(new Vector3(area.xMin, area.yMin, 0));
         Vector2 max = matrix.MultiplyPoint3x4(new Vector3(area.xMax, area.yMax, 0));
@@ -235,18 +237,21 @@ public static class MinigameSkin
         GUI.matrix = matrix;
     }
 
-    static float Measure(string value, int size)
+    static float Measure(string value, int size, bool title = false)
     {
-        var style = TextStyle();
+        var style = TextStyle(title);
         float scale = Screen.height / Height;
         style.fontSize = Mathf.Max(1, Mathf.RoundToInt(size * scale));
         return style.CalcSize(new GUIContent(value)).x / Mathf.Max(.01f, scale);
     }
 
-    static GUIStyle TextStyle() => text ??= new GUIStyle
+    static GUIStyle TextStyle(bool title = false) =>
+        title ? titleText ??= NewTextStyle(GameFont.Title(), FontStyle.Normal) : text ??= NewTextStyle(GameFont.Get(), FontStyle.Bold);
+
+    static GUIStyle NewTextStyle(Font font, FontStyle style) => new GUIStyle
     {
-        font = GameFont.Get(),
-        fontStyle = FontStyle.Bold,
+        font = font,
+        fontStyle = style,
         alignment = TextAnchor.MiddleCenter,
         clipping = TextClipping.Overflow,
         wordWrap = false

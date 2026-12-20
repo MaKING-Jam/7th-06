@@ -213,12 +213,7 @@ namespace MakingJam.Player
             });
         }
 
-        void StartChallengeFromMenu()
-        {
-            var start = startChallenge;
-            startChallenge = null;
-            start?.Invoke();
-        }
+        void StartChallengeFromMenu() => AskChallenge();
 
         void StartPlay()
         {

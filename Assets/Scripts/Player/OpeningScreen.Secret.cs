@@ -10,7 +10,7 @@ namespace MakingJam.Player
     // 카운터나 안내는 보이지 않고, 박수가 쌓일수록 로고와 화면이 조금씩 크게 반응한다.
     public sealed partial class OpeningScreen
     {
-        const float ClapIconSeconds = .9f, DiscoverySeconds = 1.9f;
+        const float ClapIconSeconds = .9f, DiscoverySeconds = 1.2f;
         static readonly Color Coral = new Color32(255, 137, 110, 255);
 
         sealed class ClapIcon
@@ -34,15 +34,16 @@ namespace MakingJam.Player
         void UpdateSecret(float dt)
         {
             float now = Time.unscaledTime;
+            // 진입 확인창이 떠 있는 동안에는 박수를 세지 않는다.
+            if (ChallengeConfirm.Active)
+            {
+                AnimateSecret(dt);
+                return;
+            }
             if (discoveredAt >= 0)
             {
                 AnimateDiscovery(now - discoveredAt);
-                if (now - discoveredAt >= DiscoverySeconds && startChallenge != null)
-                {
-                    var start = startChallenge;
-                    startChallenge = null;
-                    start();
-                }
+                if (now - discoveredAt >= DiscoverySeconds) AskChallenge();
                 AnimateSecret(dt);
                 return;
             }
@@ -96,13 +97,35 @@ namespace MakingJam.Player
             }
         }
 
+        // 홈 버튼과 히든 루트 모두 확인창을 거친다. 취소하면 홈 화면으로 돌아가 박수를 처음부터 다시 센다.
+        void AskChallenge()
+        {
+            if (ChallengeConfirm.Active || startChallenge == null) return;
+            SetMenuInteractable(false);
+            ChallengeConfirm.Show(startChallenge, CancelChallenge);
+        }
+
+        void CancelChallenge()
+        {
+            discoveredAt = -1;
+            if (discoveryBanner) Destroy(discoveryBanner.gameObject);
+            ResetSecret();
+            SetMenuInteractable(true);
+        }
+
+        void SetMenuInteractable(bool on)
+        {
+            var group = menu.GetComponent<CanvasGroup>();
+            if (!group) group = menu.gameObject.AddComponent<CanvasGroup>();
+            group.interactable = on;
+            group.blocksRaycasts = on;
+        }
+
         void Discover()
         {
             discoveredAt = Time.unscaledTime;
-            // 발견 연출 중에는 홈 버튼을 막는다.
-            var group = menu.gameObject.AddComponent<CanvasGroup>();
-            group.interactable = false;
-            group.blocksRaycasts = false;
+            // 발견 연출과 확인창이 뜨는 동안에는 홈 버튼을 막는다.
+            SetMenuInteractable(false);
             GameAudio.Play("vvqne-applause-383901", .5f);
             GameAudio.Play("s31_judge_1", .5f);
             kick = 1.2f;
@@ -115,8 +138,8 @@ namespace MakingJam.Player
             var banner = Box(secretLayer, new Rect(330, 268, 620, 150), Ink, true);
             banner.name = "Discovery";
             Box(banner.transform, new Rect(6, 6, 608, 138), Yellow, true);
-            Label(banner.transform, "숨은 박수 14번 발견!", new Rect(0, 12, 620, 70), 50, Ink, true);
-            Label(banner.transform, ChallengeMode.DisplayName + "에 들어갑니다", new Rect(0, 84, 620, 48), 28, Ink);
+            Label(banner.transform, ChallengeMode.DiscoveryTitle, new Rect(0, 12, 620, 70), 50, Ink, true);
+            Label(banner.transform, ChallengeMode.DiscoveryCaption, new Rect(0, 84, 620, 48), 28, Ink);
             discoveryBanner = banner.rectTransform;
         }
 

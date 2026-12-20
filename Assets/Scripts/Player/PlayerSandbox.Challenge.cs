@@ -21,7 +21,7 @@ namespace MakingJam.Player
             var rect = new Rect(center.x - 67, center.y + 42, 134, 44);
             if (ChallengeButton(rect, open))
             {
-                if (open) StartChallenge();
+                if (open) ChallengeConfirm.Show(StartChallenge);
                 else
                 {
                     GameAudio.Play("s53_notify_1", .3f);

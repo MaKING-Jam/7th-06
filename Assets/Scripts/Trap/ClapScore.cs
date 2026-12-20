@@ -119,15 +119,14 @@ public class ClapScore : MonoBehaviour
     int ShownValue => Challenge ? (int)PlayerInfo.score : (int)PlayerInfo.RoundScore;
 
     // 점수판: 이번 라운드 박수 / 1000
-    // 챌린지 모드: 목표 없이 누적 박수만 보이고, 게이지는 개인 최고 기록까지의 진행도로 쓴다.
+    // 챌린지 모드: 목표 없이 누적 박수만 보이고, 게이지는 노란색으로 가득 채워 둔다.
     public void UpdateUI()
     {
         shownScore = ShownValue;
         if (Challenge)
         {
-            int best = MakingJam.Core.GameRecords.ChallengeBest;
             score_text.text = $"{shownScore:N0}";
-            score_slider.value = best > 0 ? Mathf.Clamp01(PlayerInfo.score / best) : 0;
+            score_slider.value = 1;
         }
         else
         {

@@ -116,8 +116,12 @@ namespace MakingJam.Player
             S.Round(badge, C.Navy);
             S.Label(badge, EndTitle(), 20, game.Outcome == GameOutcome.Cleared ? C.Gold : C.Sky,
                 TextAnchor.MiddleCenter, true, true);
-            DrawEndButtons(new Vector2(480, 302));
-            DrawChallengeButton(new Vector2(480, 302));
+            // 확인창이 떠 있으면 아래 버튼이 같이 눌리지 않게 그리지 않는다.
+            if (!ChallengeConfirm.Active)
+            {
+                DrawEndButtons(new Vector2(480, 302));
+                DrawChallengeButton(new Vector2(480, 302));
+            }
             S.End();
         }
 

@@ -42,8 +42,9 @@ namespace MakingJam.Player
         // 홈 화면(Ready)에서 챌린지로 들어갈 때도 쓰므로 플레이 중에만 막는다.
         void Reload(Entry entry)
         {
-            if (!game || game.State == GameState.Playing || nextEntry != Entry.Opening) return;
+            if (!game || (game.State == GameState.Playing && pausedBy != this) || nextEntry != Entry.Opening) return;
             nextEntry = entry;
+            ReleasePause();
             Time.timeScale = 1f;
             SceneManager.LoadScene(gameObject.scene.buildIndex);
         }
@@ -80,12 +81,14 @@ namespace MakingJam.Player
 
         void Update()
         {
+            TickPause();
             if (callRange && callRange.enabled && Time.time >= hideCallAt)
                 callRange.enabled = false;
         }
 
         void OnDisable()
         {
+            ReleasePause();
             if (megaphone) megaphone.Used -= ShowCall;
             if (game)
             {
@@ -93,6 +96,12 @@ namespace MakingJam.Player
                 game.GameEnded -= ResetPractice;
             }
             ResetPractice();
+        }
+
+        // 게임이 끝난 뒤 화면은 EndingScene(uGUI)과 ChallengeResultView가 그리고, 여기서는 일시정지만 그린다.
+        void OnGUI()
+        {
+            if (Paused || CanPause) DrawPause();
         }
     }
 }

@@ -79,6 +79,7 @@ namespace MakingJam.Core
 
         void Update()
         {
+            if (MakingJam.Player.PlayerSandbox.Paused) return;
             if (State != GameState.Playing) return;
             if (cutscene.Active)
             {

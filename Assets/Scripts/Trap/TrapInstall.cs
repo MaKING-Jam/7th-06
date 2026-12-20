@@ -27,6 +27,7 @@ public class TrapInstall : MonoBehaviour
 
     private void Update()
     {
+        if (MakingJam.Player.PlayerSandbox.Paused) return;
         if (trap.currentState != TrapController.state.Init || !trap.isInteractable ||
             Input.GetKeyDown(KeyCode.Escape) || !Input.GetKey(KeyCode.Space))
         {

@@ -60,6 +60,7 @@ public partial class MinigameBalloon : MiniGame
 
     void Update()
     {
+        if (MakingJam.Player.PlayerSandbox.Paused) return;
         if (!isPlaying) return;
 
         bobPhase += Time.deltaTime;

@@ -77,7 +77,8 @@ public abstract class MiniGame : MonoBehaviour, IMiniGame
     {
         bool perfect = result == RescueResult.Perfect;
         if (!perfect) MakingJam.Core.GameAudio.Play(result == RescueResult.Good ? "s31_judge_2" : "s31_judge_3", .55f);
-        yield return new WaitForSecondsRealtime(perfect ? PerfectStampSeconds : StampSeconds);
+        // 일시정지 중에는 판정 도장도 멈춰 있도록 게임 시간으로 기다린다.
+        yield return new WaitForSeconds(perfect ? PerfectStampSeconds : StampSeconds);
         closeBoard();
         if (perfect) CutIn.Show(CutIn.Kind.Perfect, quest);
         while (CutIn.Active) yield return null;

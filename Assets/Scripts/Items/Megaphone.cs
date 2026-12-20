@@ -31,6 +31,7 @@ namespace MakingJam.Items
         // 같은 프레임에 설치나 구출이 시작되면 해당 행동을 우선한다.
         void LateUpdate()
         {
+            if (MakingJam.Player.PlayerSandbox.Paused) return;
             if (readyAt > 0 && Time.time >= readyAt)
             {
                 readyAt = 0;

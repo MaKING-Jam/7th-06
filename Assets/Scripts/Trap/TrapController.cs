@@ -33,6 +33,7 @@ public class TrapController : MonoBehaviour
 
     private void Update()
     {
+        if (MakingJam.Player.PlayerSandbox.Paused) return;
         // NpcTeamBridge owns incident and evidence timers while connected.
         if (TryCatchResident != null) return;
 

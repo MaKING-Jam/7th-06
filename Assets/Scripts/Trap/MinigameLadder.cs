@@ -60,6 +60,7 @@ public partial class MinigameLadder : MiniGame
 
     void Update()
     {
+        if (MakingJam.Player.PlayerSandbox.Paused) return;
         if (!isPlaying || Time.frameCount == startFrame) return;
 
         remainingTime -= Time.deltaTime;

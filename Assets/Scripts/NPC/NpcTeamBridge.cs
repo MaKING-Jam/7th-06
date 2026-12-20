@@ -140,11 +140,15 @@ namespace MakingJam.NPC
             GameAudio.Play("s53_notify_1", .23f);
         }
 
+        RoundCutscene pendingCover;
+
         void OnRound(Round round)
         {
             director.enabled = true;
             ResetActions();
-            director.SetAfternoon(round == Round.Afternoon);
+            // 라운드 카드가 화면을 덮은 뒤에만 주민을 교체한다.
+            pendingCover = game.GetComponent<RoundCutscene>();
+            if (!pendingCover || !pendingCover.FadingIn || round == Round.Morning) ApplyPopulation(round);
             if (round == Round.Morning)
             {
                 Strikes = 0;
@@ -153,9 +157,18 @@ namespace MakingJam.NPC
             MessageUntil = 0;
         }
 
+        void ApplyPopulation(Round round)
+        {
+            pendingCover = null;
+            director.ResetRound(round != Round.Morning);
+            director.SetAfternoon(round == Round.Afternoon);
+        }
+
         void StopRound()
         {
+            pendingCover = null;
             ResetActions();
+            director.ResetRound();
             director.enabled = false;
         }
 
@@ -185,7 +198,6 @@ namespace MakingJam.NPC
             solving = null;
             placingBanana = resumeBanana = timing = waitForSpaceRelease = false;
             player.SetMinigame(false);
-            director.ResetRound();
         }
 
         static void ResetTrap(TrapController trap)
@@ -538,7 +550,8 @@ namespace MakingJam.NPC
 
         void Update()
         {
-            if (!Playing || CutIn.Active) return;
+            if (pendingCover && !pendingCover.FadingIn) ApplyPopulation(game.CurrentRound);
+            if (!Playing || CutIn.Active || pendingCover) return;
             if (!Input.GetKey(KeyCode.Space)) waitForSpaceRelease = false;
             ExpireEvidence();
             UpdateViews();

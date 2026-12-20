@@ -244,6 +244,7 @@ namespace MakingJam.NPC
             if (!agent.IsOfficer)
             {
                 if (brain.State == NpcState.Witness) next = alertIcon;
+                else if (brain.WatchingPlayer) next = brain.HighlySuspicious ? alertIcon : questionIcon;
                 else if (brain.State == NpcState.Patrol && brain.SeesPlayer && ratio > .01f && director && director.Installing)
                     next = ratio > .6f ? alertIcon : questionIcon;
             }
@@ -283,8 +284,9 @@ namespace MakingJam.NPC
             if (brain == null) return;
             float ratio = brain.Suspicion / 100f;
             Animate(brain);
+            if (body) body.color = new Color(1, 1, 1, brain.EntryAlpha * brain.ExitAlpha);
             var tint = agent.IsOfficer ? new Color(0.12f, 0.58f, 1) : Color.Lerp(Color.yellow, Color.red, ratio);
-            cone.enabled = !brain.Incapacitated && brain.State != NpcState.Witness;
+            cone.enabled = !brain.Departing && !brain.WaitingToEnter && !brain.Incapacitated && brain.State != NpcState.Witness;
             cone.color = new Color(tint.r, tint.g, tint.b, brain.SeesPlayer ? .34f : 0.22f);
             if (!agent.IsOfficer && brain.SeesPlayer && ratio > 0) cone.color = new Color(1, .3f, .2f, .34f);
             cone.transform.right = brain.Facing;
@@ -379,6 +381,9 @@ namespace MakingJam.NPC
                     break;
             }
             if (frame) body.sprite = frame;
+            // 의심이 높을 때 몸만 살짝 기울인다. 실제 시야와 위치에는 영향을 주지 않는다.
+            float lean = brain.HighlySuspicious ? 5f + 2f * Mathf.Sin(Time.time * 5f) : 0;
+            body.transform.localRotation = Quaternion.Euler(0, 0, flip ? lean : -lean);
             body.flipX = flip;
             if (stunStars) stunStars.Visible = brain.State == NpcState.Stunned;
             body.sortingOrder = Mathf.RoundToInt(-transform.position.y * 100);

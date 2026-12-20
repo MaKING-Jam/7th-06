@@ -25,7 +25,7 @@ namespace MakingJam.Items
 
         void OnRoundStarted(Round round)
         {
-            if (round == Round.Morning) readyAt = 0f;
+            readyAt = 0f;
         }
 
         // 같은 프레임에 설치나 구출이 시작되면 해당 행동을 우선한다.

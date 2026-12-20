@@ -36,6 +36,45 @@ public static class MinigameTextures
         return pictures[path] = Resources.Load<Texture2D>(path);
     }
 
+    static Texture2D home, restart;
+    public static Texture2D Home => home ? home : home = EndIcon(false);
+    public static Texture2D Restart => restart ? restart : restart = EndIcon(true);
+
+    // 같은 키캡에 올릴 집과 반시계 방향 화살표. 가장자리는 픽셀당 네 번 샘플링한다.
+    static Texture2D EndIcon(bool retry)
+    {
+        var icon = NewTexture();
+        for (int y = 0; y < Size; y++)
+        for (int x = 0; x < Size; x++)
+        {
+            int hits = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                float u = x + .25f + (i % 2) * .5f - Size / 2f;
+                float v = y + .25f + (i / 2) * .5f - Size / 2f;
+                float dx = Mathf.Abs(u);
+                bool filled;
+                if (retry)
+                {
+                    float radius = u * u + v * v;
+                    bool ring = radius >= 110 && radius <= 361 && (u >= 0 || v >= 8 || v <= -4);
+                    bool head = u >= -20 && v >= 3 && v <= -u + 1;
+                    filled = ring || head;
+                }
+                else
+                {
+                    bool roof = dx + Mathf.Abs(v - 1) <= 22 && v >= -2;
+                    bool wall = dx <= 15 && v >= -19 && v <= 3 && (dx >= 5 || v >= -6);
+                    filled = roof || wall;
+                }
+                if (filled) hits++;
+            }
+            icon.SetPixel(x, y, MinigameColors.Ink.WithAlpha(hits * .25f));
+        }
+        icon.Apply(false, true);
+        return icon;
+    }
+
     static GUIStyle Slice(Texture2D texture, int border) => new GUIStyle
     {
         normal = { background = texture },

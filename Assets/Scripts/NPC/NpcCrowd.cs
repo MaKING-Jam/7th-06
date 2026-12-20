@@ -67,6 +67,7 @@ namespace MakingJam.NPC
                 Vector2 door = Door(zone, i);
                 guest.transform.position = door;
                 guest.SetRoute(door);
+                guest.Brain.EnterFrom(door, i * .09f);
                 guest.StopApplause();
                 guest.gameObject.SetActive(true);
                 residents[permanentCount + i] = guest;
@@ -112,8 +113,8 @@ namespace MakingJam.NPC
                     }
                     else if (!extra.gameObject.activeSelf)
                     {
-                        extra.transform.position = Door(i % 3, i / 3);
-                        extra.Brain?.SyncPosition(extra.transform.position);
+                        extra.Brain.EnterFrom(Door(i % 3, i / 3), i * .13f);
+                        extra.transform.position = extra.Brain.Position;
                     }
                     extra.gameObject.SetActive(enabled);
                     if (enabled) active.Add(extra);
@@ -122,8 +123,9 @@ namespace MakingJam.NPC
             UpdateCount();
         }
 
-        public void ResetRound()
+        public void ResetRound(bool keepSuspicion = false)
         {
+            StopHorn();
             ClearIncidents();
             ResetQuestHistory();
             SetInstalling(false);
@@ -131,16 +133,21 @@ namespace MakingJam.NPC
             Frozen = false;
             Rescuing = null;
             SetAfternoon(false);
-            if (officer) officer.Brain?.ResetObservation();
+            if (officer) officer.Brain?.ResetObservation(keepSuspicion);
             foreach (var actor in residents)
-                if (actor) { actor.Brain?.ResetObservation(); actor.StopApplause(); actor.Witnessed = null; }
+            {
+                if (!actor) continue;
+                actor.Brain?.ResetObservation(keepSuspicion);
+                actor.StopApplause();
+                if (actor.Brain == null || !actor.Brain.IsWitness) actor.Witnessed = null;
+            }
         }
 
         static bool Active(NpcAgent actor) =>
-            actor && actor.isActiveAndEnabled && !actor.IsOfficer && actor.Brain != null;
+            actor && actor.isActiveAndEnabled && !actor.IsOfficer && actor.Brain != null && !actor.Brain.WaitingToEnter;
 
         static bool Watching(NpcAgent actor, NpcIncident incident) =>
-            Active(actor) && (actor.Brain.State == NpcState.Audience || actor.Brain.State == NpcState.Gathering) &&
+            actor && actor.isActiveAndEnabled && actor.Brain != null && (actor.Brain.State == NpcState.Audience || actor.Brain.State == NpcState.Gathering) &&
             actor.Brain.Focus == incident.Position;
 
         const float HornSeconds = 6;

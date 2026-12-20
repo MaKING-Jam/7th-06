@@ -29,7 +29,7 @@ namespace MakingJam.Player
         bool manual;
         int selected;
 
-        public static void Create(GameManager manager, Font typeface)
+        public static void Create(GameManager manager, Font typeface, bool showTitle = false)
         {
             var root = new GameObject("Opening & Title", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             var canvas = root.GetComponent<Canvas>();
@@ -42,7 +42,7 @@ namespace MakingJam.Player
             var screen = root.AddComponent<OpeningScreen>();
             screen.game = manager;
             screen.font = typeface;
-            screen.Build();
+            screen.Build(showTitle);
         }
 
         // 중앙 1280×720 안에서 프로토타입의 좌상단 좌표를 사용한다.
@@ -111,7 +111,7 @@ namespace MakingJam.Player
             Destroy(rounded);
         }
 
-        void Build()
+        void Build(bool showTitle)
         {
             rounded = Corners();
             var matte = gameObject.AddComponent<Image>();
@@ -154,7 +154,8 @@ namespace MakingJam.Player
             MenuButton("게임 시작", new Rect(415, 596, 216, 62), Yellow, StartPlay);
             MenuButton("게임 방법", new Rect(649, 596, 216, 62), Paper, OpenGuide);
             MenuButton("오프닝 다시 보기", new Rect(547, 668, 186, 32), Paper, Replay);
-            Replay();
+            if (showTitle) ShowTitle();
+            else Replay();
         }
 
         Image Tag(Transform parent, Rect r, string value, int size, bool light = false)

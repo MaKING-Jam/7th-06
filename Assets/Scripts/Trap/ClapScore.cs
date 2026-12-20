@@ -55,8 +55,8 @@ public class ClapScore : MonoBehaviour
 
     void Update()
     {
-        // 라운드가 바뀌면 이번 라운드 박수가 0부터 다시 센다.
-        if ((int)PlayerInfo.RoundScore != shownScore) UpdateUI();
+        // 라운드가 바뀌면 이번 라운드 박수가 0부터 다시 센다. 챌린지 모드는 누적 박수를 그대로 센다.
+        if (ShownValue != shownScore) UpdateUI();
         if (!isClapping) return;
         remainingTime -= Time.deltaTime;
         if (remainingTime <= 0 || CutIn.Active || !Input.GetKeyDown(KeyCode.Space)) return;
@@ -115,12 +115,25 @@ public class ClapScore : MonoBehaviour
         result == RescueResult.Perfect ? performance[0] :
         result == RescueResult.Good ? performance[1] : performance[2];
 
+    static bool Challenge => MakingJam.Core.GameManager.CurrentMode == MakingJam.Core.GameMode.Challenge;
+    int ShownValue => Challenge ? (int)PlayerInfo.score : (int)PlayerInfo.RoundScore;
+
     // 점수판: 이번 라운드 박수 / 1000
+    // 챌린지 모드: 목표 없이 누적 박수만 보이고, 게이지는 개인 최고 기록까지의 진행도로 쓴다.
     public void UpdateUI()
     {
-        shownScore = (int)PlayerInfo.RoundScore;
-        score_text.text = $"{shownScore} / {PlayerInfo.RoundGoal:0}";
-        score_slider.value = PlayerInfo.RoundScore / PlayerInfo.RoundGoal;
+        shownScore = ShownValue;
+        if (Challenge)
+        {
+            int best = MakingJam.Core.GameRecords.ChallengeBest;
+            score_text.text = $"{shownScore:N0}";
+            score_slider.value = best > 0 ? Mathf.Clamp01(PlayerInfo.score / best) : 0;
+        }
+        else
+        {
+            score_text.text = $"{shownScore} / {PlayerInfo.RoundGoal:0}";
+            score_slider.value = PlayerInfo.RoundScore / PlayerInfo.RoundGoal;
+        }
         // 슬라이더 채움 이미지는 값이 0이어도 둥근 끝 너비만큼 남아 보이므로 0점일 때는 숨긴다.
         if (score_slider.fillRect) score_slider.fillRect.gameObject.SetActive(score_slider.value > 0);
     }

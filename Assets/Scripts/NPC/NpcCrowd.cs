@@ -133,6 +133,7 @@ namespace MakingJam.NPC
         // 낮에는 10명이 맵 위쪽에서 새로 들어오고 밤에는 다시 빠진다.
         public void SetAfternoon(bool enabled)
         {
+            leavingExtras.Clear();
             DismissGuests();
             if (regulars == null) regulars = residents ?? Array.Empty<NpcAgent>();
             var active = new List<NpcAgent>(regulars);

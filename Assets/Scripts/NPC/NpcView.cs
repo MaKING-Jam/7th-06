@@ -81,6 +81,8 @@ namespace MakingJam.NPC
                 if (marker) marker.gameObject.SetActive(false);
                 body = Part("Body", skin.walk[0], 0);
                 body.transform.localScale = Vector3.one * skin.scale;
+                stunStars = gameObject.AddComponent<NpcStunStars>();
+                stunStars.Attach(body);
             }
             mask = Mask(agent.Angle, out sector);
             cone = Part("Sight", sector, -800);
@@ -102,6 +104,7 @@ namespace MakingJam.NPC
         static Material dashMaterial;
         static NpcDirector director;
         SpriteRenderer icon;
+        NpcStunStars stunStars;
         Sprite[] dispatchRun, dispatchWalk, dispatchIdle;
         LineRenderer reportLine;
         Sprite shownIcon;
@@ -377,6 +380,7 @@ namespace MakingJam.NPC
             }
             if (frame) body.sprite = frame;
             body.flipX = flip;
+            if (stunStars) stunStars.Visible = brain.State == NpcState.Stunned;
             body.sortingOrder = Mathf.RoundToInt(-transform.position.y * 100);
         }
 

@@ -60,6 +60,17 @@ namespace MakingJam.NPC
     {
         static Font fallback, title;
 
+        // WebGL의 Linear 렌더링에서는 IMGUI 글자색이 선형 값으로 전달된다.
+        // 화면 기준으로 지정한 팔레트를 변환하되 알파와 이미지 색은 유지한다.
+        public static Color ImGuiTextColor(Color srgb)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if (QualitySettings.activeColorSpace == ColorSpace.Linear)
+                return srgb.linear;
+#endif
+            return srgb;
+        }
+
         public static Font Get()
         {
             var art = NpcArtLibrary.Load();

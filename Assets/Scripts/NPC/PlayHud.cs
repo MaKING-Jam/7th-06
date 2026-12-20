@@ -30,7 +30,7 @@ namespace MakingJam.NPC
             var matrix = GUI.matrix;
             GUI.matrix = Matrix4x4.identity;
             style.fontSize = Mathf.RoundToInt(size * s);
-            style.normal.textColor = color;
+            style.normal.textColor = GameFont.ImGuiTextColor(color);
             // 마우스를 올려도 호버 색으로 바뀌지 않게 normal 상태로 그리고, 넘친 글자를 자르지 않는다.
             style.clipping = TextClipping.Overflow;
             style.Draw(new Rect(Mathf.Round(r.x * s), Mathf.Round(r.y * s),

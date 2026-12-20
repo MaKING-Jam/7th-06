@@ -6,17 +6,19 @@ using T = MinigameTextures;
 
 namespace MakingJam.Player
 {
-    // 챌린지 모드 결과 화면. 960×540 가상 좌표에 결과 카드를 그리고, 조작 버튼은 카드 밖 아래에 둔다.
-    // 이미지 저장은 카드 영역만 찍으므로 버튼과 안내 문구는 그림에 들어가지 않는다.
+    // 계속 나대용 결과 화면. 최종 박수에 맞는 그림(ChallengeResultArt)을 화면 가득 깔고 판 안에 기록을 쓴다.
+    // 이미지 저장은 버튼과 안내 문구를 숨긴 화면 전체를 찍는다.
     public sealed class ChallengeResultView : MonoBehaviour
     {
         const string GameTitle = "영웅은 셀프입니다!";
-        const string HeroPicture = "CutIns/perfect";
         const float FadeSeconds = .35f, NoticeSeconds = 4f;
-        static readonly Rect Card = new Rect(200, 26, 560, 394);
+        static readonly Rect Screen960 = new Rect(0, 0, S.Width, S.Height);
+        // 그림 속 노란 판과 같은 색
+        static readonly Color BoardYellow = new Color32(252, 212, 28, 255), BoardCream = new Color32(253, 246, 224, 255);
 
         PlayerSandbox sandbox;
         ChallengeRun run;
+        ChallengeResultArt art;
         float shownAt = -1, noticeUntil;
         string notice;
         bool capturing, saved;
@@ -38,6 +40,7 @@ namespace MakingJam.Player
             if (shownAt < 0)
             {
                 shownAt = Time.unscaledTime;
+                art = ChallengeResultArt.For(Run.FinalScore);
                 GameAudio.Play(Run.NewRecord ? "s31_judge_1" : "s53_notify_1", .45f);
             }
             float age = Time.unscaledTime - shownAt;
@@ -48,9 +51,14 @@ namespace MakingJam.Player
             {
                 var tint = GUI.color;
                 GUI.color = new Color(1, 1, 1, capturing ? 1 : Mathf.Clamp01(age / FadeSeconds));
-                S.Fill(new Rect(0, 0, S.Width, S.Height), C.Shade);
-                DrawCard(age);
-                if (!capturing) DrawButtons();
+                if (S.Repaint)
+                {
+                    S.Fill(Screen960, C.Navy);
+                    S.Cover(T.Load(art.Picture), Screen960);
+                    if (art.DrawsBoard) DrawBoard(art.Board);
+                }
+                DrawRecord(art.Board, age);
+                if (!capturing) DrawButtons(art.Buttons);
                 GUI.color = tint;
             }
             finally
@@ -60,41 +68,39 @@ namespace MakingJam.Player
             }
         }
 
-        void DrawCard(float age)
+        // 달리기 그림처럼 판이 없는 그림에 그림 속 판과 같은 모양(남색 외곽선·노란 테두리·크림색 안쪽)을 그린다.
+        static void DrawBoard(Rect inner)
+        {
+            S.Round(S.Inset(inner, -19), C.Ink);
+            S.Round(S.Inset(inner, -16), BoardYellow);
+            S.Round(S.Inset(inner, -3), C.Ink);
+            S.Round(inner, BoardCream);
+        }
+
+        // 판 안: 제목과 모드 이름 → 최종 박수(가장 크게) → 기록 2×2 → 마무리 한 줄
+        void DrawRecord(Rect b, float age)
         {
             var r = Run;
-            if (S.Repaint)
-            {
-                // 저장한 그림의 깎인 모서리가 게임 화면 대신 남색 테두리로 보이게 깐다.
-                S.Fill(Card, C.Navy);
-                T.Panel.Draw(Card, false, false, false, false);
-            }
-            S.Label(new Rect(Card.x, Card.y + 14, Card.width, 42), GameTitle, 32, C.Ink, TextAnchor.MiddleCenter, false, true);
-            var plate = new Rect(Card.center.x - 100, Card.y + 60, 200, 34);
+            const float pad = 18;
+            S.Label(new Rect(b.x + pad, b.y + 8, b.width, 32), GameTitle, 22, C.Ink, TextAnchor.MiddleLeft, false, true);
+            var plate = new Rect(b.xMax - pad - 150, b.y + 10, 150, 30);
             if (S.Repaint) T.Plate.Draw(plate, false, false, false, false);
-            S.Fill(new Rect(plate.x + 9, plate.center.y - 2, 4, 4), C.Gold);
-            S.Fill(new Rect(plate.xMax - 13, plate.center.y - 2, 4, 4), C.Gold);
-            S.Label(plate, ChallengeMode.DisplayName, 19, C.Cream, TextAnchor.MiddleCenter, true, true);
+            S.Label(plate, ChallengeMode.DisplayName, 16, C.Cream, TextAnchor.MiddleCenter, true, true);
 
-            // 왼쪽: 나대용 구출 컷
-            var frame = new Rect(Card.x + 24, Card.y + 110, 236, 236);
-            S.Round(frame, C.Navy);
-            S.Cover(T.Load(HeroPicture), S.Inset(frame, 4));
+            S.Label(new Rect(b.x + pad, b.y + 44, b.width, 22), "최종 박수", 16, C.Muted, TextAnchor.MiddleLeft);
+            S.Label(new Rect(b.x + pad, b.y + 62, b.width - 2 * pad, 70), $"{r.FinalScore:N0}", 62, C.Gold,
+                TextAnchor.MiddleLeft, true, true);
+            if (r.NewRecord) DrawNewRecord(new Vector2(b.xMax - pad - 70, b.y + 58), age);
 
-            // 오른쪽: 최종 박수(가장 크게) → 기록
-            float x = Card.x + 282, w = Card.xMax - 24 - x;
-            S.Label(new Rect(x, Card.y + 108, w, 24), "최종 박수", 17, C.Muted, TextAnchor.MiddleLeft);
-            S.Label(new Rect(x, Card.y + 130, w, 66), $"{r.FinalScore:N0}", 56, C.Gold, TextAnchor.MiddleLeft, true, true);
-            if (r.NewRecord) DrawNewRecord(new Vector2(Card.xMax - 88, Card.y + 116), age);
+            float column = (b.width - 2 * pad - 20) / 2, left = b.x + pad, right = left + column + 20;
+            float y = b.y + 138, y2 = y;
+            Row(ref y, left, column, "개인 최고", $"{r.Best:N0}");
+            Row(ref y, left, column, "생존 시간", GameManager.Clock(r.SurvivedSeconds));
+            Row(ref y2, right, column, "도달 일차", $"{r.DayReached}일차 {GameManager.TimeName(r.TimeReached)}");
+            Row(ref y2, right, column, "구출 성공", $"{r.Rescues}회");
 
-            float y = Card.y + 206;
-            Row(ref y, x, w, "개인 최고", $"{r.Best:N0}");
-            Row(ref y, x, w, "생존 시간", GameManager.Clock(r.SurvivedSeconds));
-            Row(ref y, x, w, "도달 일차", $"{r.DayReached}일차 {GameManager.TimeName(r.TimeReached)}");
-            Row(ref y, x, w, "구출 성공", $"{r.Rescues}회");
-
-            S.Label(new Rect(Card.x, Card.yMax - 40, Card.width, 26),
-                $"정의로에게 {ChallengeMode.MaxStrikes}번 들켜 막을 내렸다!", 15, C.Coral);
+            S.Label(new Rect(b.x, b.yMax - 26, b.width, 22),
+                $"정의로에게 {ChallengeMode.MaxStrikes}번 들켜 막을 내렸다!", 14, C.Coral);
         }
 
         static void Row(ref float y, float x, float w, string label, string value)
@@ -128,10 +134,11 @@ namespace MakingJam.Player
             return GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
 
-        void DrawButtons()
+        // 그림마다 정한 빈 자리에 저장 · 다시 · 홈 버튼을 한 줄로 둔다.
+        void DrawButtons(Vector2 at)
         {
-            float y = Card.yMax + 18;
-            var save = new Rect(S.Width / 2 - 148, y, 150, 56);
+            float y = at.y;
+            var save = new Rect(at.x, y, 150, 56);
             if (TextButton(save, "이미지 저장", C.Gold) && !capturing) StartCoroutine(SaveImage());
             if (IconButton(new Rect(save.xMax + 14, y - 2, 58, 60), T.Restart, C.Gold))
                 sandbox.RetryGame();
@@ -139,7 +146,7 @@ namespace MakingJam.Player
                 sandbox.ReturnToTitle();
 
             if (Time.unscaledTime >= noticeUntil || string.IsNullOrEmpty(notice)) return;
-            var area = new Rect(S.Width / 2 - 260, y + 66, 520, 28);
+            var area = new Rect(at.x, y + 64, 520, 26);
             S.Round(area, C.Navy);
             S.Label(area, notice, 14, C.Cream);
             // 다운로드가 보이지 않는 브라우저를 위해 같은 그림을 직접 띄워 저장할 수 있게 한다.
@@ -162,9 +169,9 @@ namespace MakingJam.Player
             GameAudio.Play("s52_button_1");
             string file = $"hero-self-{ChallengeMode.Id.ToLowerInvariant()}-{Run.FinalScore}-{System.DateTime.Now:yyyyMMdd-HHmmss}.png";
             ResultImageSaver.Result result = ResultImageSaver.Result.Failed;
-            // 버튼을 숨긴 프레임이 그려진 뒤 카드만 읽는다.
+            // 버튼을 숨긴 프레임이 그려진 뒤 화면 전체를 읽는다.
             yield return null;
-            yield return ResultImageSaver.Capture(Card, file, value => result = value);
+            yield return ResultImageSaver.Capture(Screen960, file, value => result = value);
             capturing = false;
             saved = result != ResultImageSaver.Result.Failed;
             notice = result switch

@@ -143,7 +143,7 @@ namespace MakingJam.NPC
             if (victim && victim.Brain.State != NpcState.Victim) victim.Brain.Fall();
             incidents.Add(incident);
             InviteGuests(incident);
-            Gather(incident.Position, NpcTuning.CrowdRadius, 0);
+            Gather(incident.Position, NpcTuning.CrowdRadius);
             IncidentStarted?.Invoke(incident);
             return incident;
         }
@@ -246,7 +246,7 @@ namespace MakingJam.NPC
                 if (Now >= item.CallUntil)
                 {
                     item.CallUntil = Now + .5f;
-                    Gather(item.Position, NpcTuning.CrowdRadius, 0);
+                    Gather(item.Position, NpcTuning.CrowdRadius);
                 }
             }
             if (guestsLeaveAt > 0 && Now >= guestsLeaveAt) DismissGuests();
@@ -361,7 +361,8 @@ namespace MakingJam.NPC
                 var before = resident.Brain.State;
                 if (!HasOfficer && before == NpcState.Witness) continue;
                 float remaining = hornUntil - (Now - dt);
-                bool hearing = remaining > 0 && listeners.Contains(resident) &&
+                listeners.TryGetValue(resident, out float hornRate);
+                bool hearing = remaining > 0 && hornRate > 0 &&
                     !resident.Brain.IsWitness && !resident.Brain.Incapacitated;
                 var result = resident.Step(dt, player, GainFor(resident), station, holdDecay: hearing);
                 if (before != NpcState.Witness && resident.Brain.State == NpcState.Witness)
@@ -374,10 +375,11 @@ namespace MakingJam.NPC
                         WitnessStarted?.Invoke(resident);
                     }
                 }
-                else if (hearing && resident.Brain.RaiseSuspicion(hornRate * Mathf.Min(dt, remaining)))
+                else if (hearing)
                 {
-                    resident.Witnessed = hornAttempt;
-                    WitnessStarted?.Invoke(resident);
+                    // 확성기만으로는 의심이 가득 차지 않는다.
+                    float room = NpcTuning.MegaphoneSuspicionCap - resident.Brain.Suspicion;
+                    if (room > 0) resident.Brain.RaiseSuspicion(Mathf.Min(hornRate * Mathf.Min(dt, remaining), room));
                 }
                 if (!reporter && resident.Brain.IsWitness) reporter = resident;
                 if (result == NpcSignal.Report) Notify(resident, resident.Witnessed);

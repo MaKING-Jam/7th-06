@@ -124,7 +124,7 @@ namespace MakingJam.NPC
             DrawLocation(w - Side - 325);
             float y = h - Bottom - 159;
             float wait = megaphone.CooldownRemaining;
-            ItemCard(y, false, wait > 0 ? $"재사용 {Mathf.CeilToInt(wait)}초" : player.CanAct ? "주민 호출 · 의심 +" : "사용 불가",
+            ItemCard(y, false, wait > 0 ? $"재사용 {Mathf.CeilToInt(wait)}초" : player.CanAct ? "호출 · 의심 조금씩" : "사용 불가",
                 wait, megaphone.Cooldown);
             var banana = slots[0];
             float cooldown = CooldownOf(NpcQuest.Banana);

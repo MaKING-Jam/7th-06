@@ -153,7 +153,7 @@ namespace MakingJam.NPC
             interruptedReport = false;
         }
 
-        // 확성기처럼 한 번에 오르는 의심. 주민은 목격자가 되고 정의로는 들킴 신호를 돌려준다.
+        // 한 번에 오르는 의심. 가득 차면 주민은 목격자가 되고 정의로는 들킴 신호를 돌려준다.
         public bool RaiseSuspicion(float amount)
         {
             if (IsWitness || Incapacitated) return false;

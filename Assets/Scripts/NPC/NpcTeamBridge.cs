@@ -219,9 +219,9 @@ namespace MakingJam.NPC
 
         void Call(Vector2 origin, float radius, float suspicion)
         {
-            director.UseMegaphone(origin, NpcTuning.MegaphoneRadius, NpcTuning.MegaphoneResident,
-                NpcTuning.MegaphoneOfficer);
-            Show("주민 호출 · 의심 +22");
+            director.UseMegaphone(origin, NpcTuning.MegaphoneRadius, NpcTuning.MegaphoneResidentMin,
+                NpcTuning.MegaphoneResidentMax, NpcTuning.MegaphoneOfficer);
+            Show($"주민 호출 · 주민마다 의심 +{NpcTuning.MegaphoneResidentMin:0}~{NpcTuning.MegaphoneResidentMax:0}");
         }
 
         // Space 입력과 하단 안내가 같은 대상을 고른다. 진행 중인 동작은 완료 전까지 유지한다.

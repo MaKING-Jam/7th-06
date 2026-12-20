@@ -102,7 +102,7 @@ namespace MakingJam.Player
                     break;
                 case 7:
                     Panel("Quiet", "Call", 371, "이번엔 다른 사고!",
-                        "같은 장치를 반복해서 쓰면\n박수는 줄고 의심은 빨리 쌓여요.\nQ로 주민을 노란 원 안에 모으세요.\n<color=#ffd23f>확성기를 쓰면 의심도 올라요!</color>\n설치를 마친 뒤에 불러 보세요.",
+                        "같은 장치로 연달아 구출하면\n박수는 줄고 의심은 빨리 쌓여요.\nQ로 주민을 노란 원 안에 모으세요.\n<color=#ffd23f>주민마다 의심이 조금씩 올라요!</color>\n확성기만으로는 신고하지 않아요.",
                         "Q", "확성기 써 보기");
                     break;
                 case 8: BuildRounds(); break;

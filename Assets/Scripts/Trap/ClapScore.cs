@@ -83,21 +83,31 @@ public class ClapScore : MonoBehaviour
     float ClapBonus => Mathf.Min(MaxClapBonus, claps * clapBonusPoint);
 
     // factor: 정의로 근처 배수 × 같은 수법 반복 페널티. 정의로가 구하면 0이라 점수가 없다.
-    public void CalculateScore(int audience, float factor)
+    // 반환값: 이번에 더한 박수 (들키면 되돌리기 위해 사고별로 기억해 둔다)
+    public int CalculateScore(int audience, float factor)
     {
-        PlayerInfo.score += Mathf.Round(audience * BASE_APPLAUSE * performanceScore * (1 + ClapBonus) * factor);
+        int gain = Mathf.RoundToInt(audience * BASE_APPLAUSE * performanceScore * (1 + ClapBonus) * factor);
+        PlayerInfo.score += gain;
 
         // 박수 유도 창이 없는 바나나 구출에 이전 판정·박수 수가 남지 않게 비운다.
         claps = 0;
         performanceScore = 1;
 
         UpdateUI();
+        return gain;
     }
 
     // 바나나 연쇄 충돌 콤보처럼 관객과 상관없이 바로 더하는 박수
     public void AddPoints(int points)
     {
         PlayerInfo.score += points;
+        UpdateUI();
+    }
+
+    // 들킨 사고로 받은 박수를 0점 처리한다. 누적 박수는 0 아래로 내려가지 않는다.
+    public void RemovePoints(int points)
+    {
+        PlayerInfo.score = Mathf.Max(0, PlayerInfo.score - points);
         UpdateUI();
     }
 

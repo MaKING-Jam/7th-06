@@ -29,6 +29,8 @@ namespace MakingJam.NPC
             public float ReadyAt;
             public float EvidenceExpires;
             public bool Inspected;
+            // 이 사고로 받은 박수. 증거가 정리되기 전에 들키면 0점 처리된다.
+            public int Points;
             public SpriteRenderer EvidenceView;
             public SpriteRenderer Ring;
         }
@@ -157,6 +159,7 @@ namespace MakingJam.NPC
                 slot.Incident = null;
                 slot.ReadyAt = 0;
                 slot.Inspected = false;
+                slot.Points = 0;
                 if (slot.EvidenceView) slot.EvidenceView.enabled = false;
                 if (slot.Ring) slot.Ring.enabled = false;
             }
@@ -184,10 +187,21 @@ namespace MakingJam.NPC
             GameAudio.Play("s45_caught_1");
             StrikeChanged?.Invoke(Strikes);
             CutIn.Show(CutIn.Kind.Caught, null, $"들킴 {Strikes} / 3");
+            if (quest.HasValue) ForfeitPoints(quest.Value);
             // 들킴이 찍힌 사건의 증거는 바로 사라진다.
             if (quest.HasValue && slots[(int)quest.Value].Phase == Phase.Evidence) ClearEvidence(quest.Value);
             CancelActions();
             if (Strikes >= 3) game.EndGame();
+        }
+
+        // 들킨 사고로 받은 박수는 0점 (프로토타입 규칙)
+        void ForfeitPoints(NpcQuest quest)
+        {
+            var slot = slots[(int)quest];
+            if (slot.Points <= 0) return;
+            clap.RemovePoints(slot.Points);
+            Show($"들킨 사고의 박수 {slot.Points}점이 0점 처리됐다");
+            slot.Points = 0;
         }
 
         // 들킨 순간 하던 설치·치우기를 처음부터 다시 하게 한다. 주민 의심과 이미 설치된 장치는 그대로 둔다.
@@ -335,6 +349,7 @@ namespace MakingJam.NPC
             if (placingBanana) director.CancelSetup();
             placingBanana = resumeBanana = false;
             slots[(int)NpcQuest.Banana].Phase = Phase.Slipping;
+            slots[(int)NpcQuest.Banana].Points = 0;
             GameAudio.Play("universfield-whistle-slide-down-03-352451");
             Show("주민이 바나나를 밟았다!");
         }
@@ -343,6 +358,7 @@ namespace MakingJam.NPC
         {
             Show($"연쇄 충돌 {combo}콤보! +{points}");
             clap.AddPoints(points);
+            slots[(int)NpcQuest.Banana].Points += points;
             ComboScored?.Invoke(combo, points);
         }
 
@@ -407,7 +423,7 @@ namespace MakingJam.NPC
                 $"아슬아슬 구출 · 관객 {audience}명");
             if (result == Outcome.Player) GameAudio.Applaud(audience);
             RescueEnded?.Invoke(quest, result, audience, factor);
-            clap.CalculateScore(audience, factor);
+            slot.Points += clap.CalculateScore(audience, factor);
         }
 
         void EndMinigame()
@@ -446,6 +462,8 @@ namespace MakingJam.NPC
             if (cleaning == quest) StopCleanup();
             slot.Phase = Phase.Idle;
             slot.Inspected = false;
+            // 증거가 정리되면 그 사고의 박수는 확정된다.
+            slot.Points = 0;
             slot.ReadyAt = director.Now + NpcTuning.DeviceCooldown;
             if (quest != NpcQuest.Banana) ResetTrap(traps[(int)quest - 1]);
         }

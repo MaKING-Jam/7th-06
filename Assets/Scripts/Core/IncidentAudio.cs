@@ -15,7 +15,7 @@ namespace MakingJam.Core
             "sfx_combo_05_mi2", "sfx_combo_06_sol2", "sfx_combo_07_do3", "sfx_combo_08_mi3"
         };
         readonly Queue<int> pendingHits = new Queue<int>();
-        float nextHit, nextStun;
+        float nextHit, nextStun, nextReportStep;
 
         void OnEnable()
         {
@@ -55,7 +55,7 @@ namespace MakingJam.Core
         public void ResetSounds()
         {
             pendingHits.Clear();
-            nextHit = nextStun = 0f;
+            nextHit = nextStun = nextReportStep = 0f;
             reporting = responding = false;
             tension.Stop();
             tension.volume = 0;
@@ -86,6 +86,10 @@ namespace MakingJam.Core
                 if (actor && actor.isActiveAndEnabled && actor.Brain?.State == NpcState.Witness)
                 {
                     witness = true;
+                    if (director.Frozen || Time.time < nextReportStep) break;
+                    if (actor.Brain.Velocity.sqrMagnitude <= .0004f) continue;
+                    GameAudio.Play("sfx_wood_step_pitch+5", .1f);
+                    nextReportStep = Time.time + .23f;
                     break;
                 }
             }

@@ -26,6 +26,7 @@
 | 풍선 손 뻗기 176649 | `Assets/Resources/GameAudio` | Pixabay · [floraphonic](https://pixabay.com/sound-effects/film-special-effects-cartoon-slide-whistle-up-1-176649/) |
 | 바나나 타이밍 입력 | `Assets/Resources/GameAudio` | Pixabay · [DRAGON-STUDIO](https://pixabay.com/sound-effects/clean-minimal-pop-467466/) |
 | 풍선 사고 울음 | `Assets/Resources/GameAudio` | Pixabay · [voiceofruthie](https://pixabay.com/sound-effects/people-crying-338200/) |
+| S-41 주민 신고 발소리 | `Assets/Resources/GameAudio/sfx_wood_step_pitch+5.wav` | Pixabay · [freesound_community](https://pixabay.com/ko/users/freesound_community-46691455/) · Wood Step Sample 1 (47664), Claude로 피치 조정 |
 | 발소리 47664 · 꾸미기 40116 | `Assets/Resources/GameAudio` | Pixabay · [freesound_community](https://pixabay.com/ko/users/freesound_community-46691455/) |
 | 바나나 놓기 218569 | `Assets/Resources/GameAudio` | Pixabay · [floraphonic](https://pixabay.com/ko/users/floraphonic-38928062/) |
 | 미끄러짐 03 352451 | `Assets/Resources/GameAudio` | Pixabay · [Universfield](https://pixabay.com/ko/users/universfield-28281460/) |

@@ -323,6 +323,12 @@ namespace MakingJam.NPC
             if (!Playing || CutIn.Active || pendingCover) return;
             if (!Input.GetKey(KeyCode.Space)) waitForSpaceRelease = false;
             ExpireEvidence();
+            var bananaSlot = slots[(int)NpcQuest.Banana];
+            if (bananaSlot.ReadyAt > 0f && director.Now >= bananaSlot.ReadyAt)
+            {
+                bananaSlot.ReadyAt = 0f;
+                GameAudio.Play("s18_ready_1", .3f);
+            }
             UpdateViews();
             if (placingBanana || resumeBanana)
             {

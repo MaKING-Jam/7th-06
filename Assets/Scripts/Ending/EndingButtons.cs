@@ -16,8 +16,8 @@ namespace MakingJam.Ending
     // 계속 나대용은 이번 엔딩이 S급일 때만 열리고, 잠겨 있으면 누를 때 짧은 안내가 뜬다.
     sealed class EndingButtons : MonoBehaviour
     {
-        const float Scale = .82f, Gap = 14, RightMargin = 56, NoticeSeconds = 2f;
-        const string LockedNotice = "S급을 달성하면 열려요!";
+        const float Scale = .82f, Gap = 14, RightMargin = 56, NoticeSeconds = 3f;
+        static readonly Color HintGray = new Color32(150, 160, 186, 255);
 
         EndingActions actions;
         Image challenge;
@@ -89,11 +89,16 @@ namespace MakingJam.Ending
             EndingUi.Place(tag.rectTransform, new Vector2(.5f, 1), new Vector2(0, tag.rectTransform.sizeDelta.y + 30),
                 tag.rectTransform.sizeDelta);
             var text = EndingUi.Label(tag.transform, "Notice", 26, EndingUi.Sun, true, TextAnchor.MiddleCenter);
-            text.text = LockedNotice;
+            text.text = ChallengeMode.LockedNotice;
             var rect = text.rectTransform;
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
             rect.offsetMin = rect.offsetMax = Vector2.zero;
+
+            // 안내 밑, 버튼과의 틈에 숨은 길을 은근히 알려 주는 회색 한 줄
+            var hint = EndingUi.Label(tag.transform, "Hidden Hint", 19, HintGray, false, TextAnchor.MiddleCenter);
+            hint.text = ChallengeMode.HiddenHint;
+            EndingUi.Place(hint.rectTransform, new Vector2(.5f, 0), new Vector2(0, -26), new Vector2(360, 24));
             notice.SetActive(false);
         }
 

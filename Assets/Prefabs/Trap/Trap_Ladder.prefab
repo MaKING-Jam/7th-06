@@ -439,7 +439,6 @@ MonoBehaviour:
   down_speed: 100
   up_speed: 20
   time_limit: 4
-  Slider: {fileID: 0}
 --- !u!1 &5414629557757916723
 GameObject:
   m_ObjectHideFlags: 0

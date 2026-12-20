@@ -13,9 +13,11 @@ namespace MakingJam.NPC
         [SerializeField] Transform[] fixedQuestStops;
         [SerializeField, Range(0, 1)] float personalSpace = 0.55f;
         NpcQuest? pendingQuest;
-        readonly int[] uses = new int[4];
-        public float LastRepeatFactor { get; private set; } = 1;
-        public int UsesThisRound(NpcQuest quest) => uses[(int)quest];
+        // 장치별 연속 구출 횟수. 다른 장치를 구출하면 나머지는 0으로 돌아가고, 라운드가 바뀌면 모두 0.
+        readonly int[] streaks = new int[4];
+        public int RepeatCount(NpcQuest quest) => streaks[(int)quest];
+        // 같은 장치를 연속으로 구출할수록 박수가 20%씩 줄어든다 (최소 40%).
+        public float RepeatFactorOf(NpcQuest quest) => NpcTuning.RepeatFactor(RepeatCount(quest));
         bool started;
         public event Action<NpcQuest> SetupCompleted;
         public event Action<int, NpcAgent> QuestStopReached;
@@ -26,12 +28,12 @@ namespace MakingJam.NPC
             ConfigurePatrols();
         }
 
-        // 설치 시작. 같은 장치를 이번 라운드에 쓴 횟수만큼 주민 의심이 50%씩 빨리 쌓인다.
+        // 설치 시작. 같은 장치를 연속으로 구출한 횟수만큼 주민 의심이 50%씩 빨리 쌓인다.
         public bool BeginSetup(NpcQuest quest)
         {
             if (!isActiveAndEnabled || Installing) return false;
             pendingQuest = quest;
-            SetAction(true, quest, NpcTuning.SetupGain, 1 + NpcTuning.RepeatSuspicionStep * UsesThisRound(quest));
+            SetAction(true, quest, NpcTuning.SetupGain, 1 + NpcTuning.RepeatSuspicionStep * RepeatCount(quest));
             pendingQuest = quest;
             return true;
         }
@@ -62,7 +64,6 @@ namespace MakingJam.NPC
         {
             if (!pendingQuest.HasValue || !Installing) return;
             var quest = pendingQuest.Value;
-            LastRepeatFactor = NpcTuning.RepeatFactor(uses[(int)quest]++);
             SetAction(false, null, 0);
             SetupCompleted?.Invoke(quest);
         }
@@ -85,11 +86,18 @@ namespace MakingJam.NPC
             return site;
         }
 
+        // 나대용이 구출을 마칠 때 부른다(프로토타입 규칙): 이 장치의 연속 횟수 +1, 다른 장치는 0.
+        public void RecordRescue(NpcQuest quest)
+        {
+            int streak = streaks[(int)quest] + 1;
+            Array.Clear(streaks, 0, streaks.Length);
+            streaks[(int)quest] = streak;
+        }
+
         void ResetQuestHistory()
         {
             pendingQuest = null;
-            Array.Clear(uses, 0, uses.Length);
-            LastRepeatFactor = 1;
+            Array.Clear(streaks, 0, streaks.Length);
         }
 
         // ---- 단골 주민 ----

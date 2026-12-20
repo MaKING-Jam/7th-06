@@ -13,8 +13,8 @@ namespace MakingJam.Core
             get => music.volume;
             set => music.volume = value;
         }
-        float applauseVolume;
-        float previousTime;
+        float CrowdDuration => ovation ? 3f : 2.5f;
+        bool ovation;
 
         void Awake()
         {
@@ -25,11 +25,11 @@ namespace MakingJam.Core
             music.playOnAwake = effects.playOnAwake = false;
             applause = gameObject.AddComponent<AudioSource>();
             applause.playOnAwake = false;
-            applause.clip = Resources.Load<AudioClip>("GameAudio/vvqne-applause-383901");
+
             music.loop = true;
             music.volume = .24f;
             game.RoundStarted += BeginRound;
-            game.GameEnded += music.Stop;
+            game.GameEnded += StopPlayback;
             BeginRound(game.CurrentRound);
         }
 
@@ -37,13 +37,12 @@ namespace MakingJam.Core
         {
             if (active == this) active = null;
             game.RoundStarted -= BeginRound;
-            game.GameEnded -= music.Stop;
+            game.GameEnded -= StopPlayback;
         }
 
         void BeginRound(Round round)
         {
             applause.Stop();
-            previousTime = game.RemainingSeconds;
             string track = round == Round.Night ? "s04_night" :
                 round == Round.Afternoon ? "s04_day" : "s02_sneak";
             if (music.clip && music.clip.name == track && music.isPlaying) return;
@@ -51,26 +50,43 @@ namespace MakingJam.Core
             if (music.clip) music.Play();
         }
 
-        void LateUpdate()
+        void StopPlayback()
         {
-            if (applause.isPlaying)
-            {
-                applause.volume = applauseVolume * Mathf.Clamp01(3f - applause.time);
-                if (applause.time >= 3f) applause.Stop();
-            }
-            if (game.State != GameState.Playing) return;
-            if (previousTime > 30 && game.RemainingSeconds <= 30)
-                Play("s49_hurry_1");
-            previousTime = game.RemainingSeconds;
+            music.Stop();
+            applause.Stop();
         }
 
-        public static void Applaud(int audience)
+        void LateUpdate()
         {
-            if (!active || audience <= 0 || !active.applause.clip) return;
-            active.applauseVolume = Mathf.Min(.55f, .18f + audience * .04f);
-            active.applause.volume = active.applauseVolume;
+            if (!applause.isPlaying) return;
+            float elapsed = applause.time;
+            applause.volume = CrowdVolume(elapsed);
+            if (elapsed >= CrowdDuration) applause.Stop();
+        }
+
+        float CrowdVolume(float elapsed)
+        {
+            float left = CrowdDuration - elapsed;
+            if (ovation) return .48f * Mathf.Clamp01(left / .75f);
+
+            // 결과 화면에서 일반 환호가 갑자기 튀지 않도록 서서히 키운다.
+            float gain = Mathf.Min(elapsed / .35f, left / 1f);
+            return Mathf.SmoothStep(0f, .28f, gain);
+        }
+
+        // S-34와 S-37은 중첩하지 않고 구출 판정에 따라 하나만 재생한다.
+        public static void Cheer(int audience, bool perfect)
+        {
+            if (!active) return;
+            active.ovation = perfect && audience >= 10;
+            string name = active.ovation ? "vvqne-applause-383901" : "dragon-studio-crowd-cheer-406646";
+            active.applause.clip = Resources.Load<AudioClip>("GameAudio/" + name);
+            if (!active.applause.clip) return;
+            active.applause.volume = active.CrowdVolume(0f);
             active.applause.Play();
         }
+
+        public static void PlayBananaPop() => Play("dragon-studio-clean-minimal-pop-467466", .42f);
 
         public static void Play(string name, float volume = .5f)
         {

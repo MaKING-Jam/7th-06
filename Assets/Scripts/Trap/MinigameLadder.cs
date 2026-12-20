@@ -1,191 +1,102 @@
-using System.Collections;
 using System.Collections.Generic;
-using TMPro;
+using MakingJam.NPC;
+using MakingJam.Player;
 using UnityEngine;
-using UnityEngine.Events;
-using UnityEngine.UI;
 
-public class MinigameLadder : MiniGame
+// 사다리 구출: 화면에 뜬 방향 4개를 왼쪽부터 순서대로 누른다. W·A·S·D와 방향키 모두 된다.
+// 프로토타입 규칙: 틀리거나 한 칸 시간이 지나면 실수 1회지만 같은 칸을 다시 누를 수 있다.
+// 다 누르면 실수 1회 이하·3.6초 안이면 Perfect, 아니면 Good. 전체 6초가 지나면 3칸 이상 Good, 아니면 Miss.
+// 판 그리기는 MinigameLadder.Board.cs
+public partial class MinigameLadder : MiniGame
 {
+    // 한 칸을 누를 수 있는 시간
     [SerializeField] private float timeLimit = 1.2f;
 
-    [SerializeField] private Sprite[] arrow_sprites;
+    const int Count = 4;
+    const int PerfectMisses = 1;
+    const float PerfectSeconds = 3.6f;
+    const float TotalSeconds = 6f;
+    const int GoodOnTimeout = 3;
 
-    [SerializeField] private Image[] arrows;
+    readonly List<int> sequence = new List<int>();
+    readonly float[] pressedAt = new float[Count];
+    int currentIndex, missCount, startFrame;
+    float remainingTime, totalTime;
+    bool isPlaying;
 
-    [SerializeField] GameObject Panel;
+    protected override NpcQuest Quest => NpcQuest.Ladder;
 
-    [SerializeField] Slider Timer;
+    public override void StartGame()
+    {
+        sequence.Clear();
+        for (int i = 0; i < Count; i++)
+        {
+            sequence.Add(NextDirection(i));
+            pressedAt[i] = -1;
+        }
+        currentIndex = 0;
+        missCount = 0;
+        remainingTime = timeLimit;
+        totalTime = 0f;
+        startFrame = Time.frameCount;
+        isPlaying = true;
+        OpenBoard();
+    }
 
-    private readonly KeyCode[] arrowPool = {
-        KeyCode.UpArrow,
-        KeyCode.DownArrow,
-        KeyCode.LeftArrow,
-        KeyCode.RightArrow
-    };
-
-    private List<KeyCode> targetSequence = new List<KeyCode>();
-    private int currentIndex = 0;
-    private float remainingTime = 0f;
-
-    private float totalTime = 0f;
-
-    private bool isPlaying = false;
-
-    private int miss_count = 0;
-
-    private string result;
+    // 같은 방향이 연달아 나오지 않게 한다.
+    int NextDirection(int index)
+    {
+        int direction;
+        do direction = Random.Range(0, MoveInput.Count);
+        while (index > 0 && direction == sequence[index - 1]);
+        return direction;
+    }
 
     public override void Cancel()
     {
         isPlaying = false;
-        Panel.SetActive(false);
+        CloseBoard();
     }
-
 
     void Update()
     {
-        if (!isPlaying) return;
+        if (!isPlaying || Time.frameCount == startFrame) return;
 
         remainingTime -= Time.deltaTime;
         totalTime += Time.deltaTime;
-
-        if (remainingTime <= 0f)
+        if (totalTime > TotalSeconds)
         {
-            miss_count++;
-
-            UpdateSequenceUI(currentIndex, false);
-
-            currentIndex++;
-
-            if (currentIndex >= targetSequence.Count)
-            {
-                EndGame();
-            }
-
-            remainingTime = timeLimit;
+            EndGame(currentIndex >= GoodOnTimeout ? RescueResult.Good : RescueResult.Miss);
             return;
         }
+        if (remainingTime <= 0f) Miss();
 
-        foreach (KeyCode key in arrowPool)
-        {
-            if (Input.GetKeyDown(key))
-            {
-                CheckInput(key);
-                break;
-            }
-        }
-
-
-        Timer.value = remainingTime / timeLimit;
+        int pressed = MoveInput.PressedIndex();
+        if (pressed < 0) return;
+        if (pressed == sequence[currentIndex]) Hit();
+        else Miss();
     }
 
-    public override void StartGame()
+    void Hit()
     {
-        targetSequence.Clear();
-        currentIndex = 0;
-        remainingTime = timeLimit;
-        totalTime = 0f;
-        isPlaying = true;
-        miss_count = 0;
-
-        for (int i = 0; i < 4; i++)
-        {
-            KeyCode randomKey = arrowPool[Random.Range(0, arrowPool.Length)];
-            targetSequence.Add(randomKey);
-        }
-
-        InitSequenceUI();
-
-        Panel.SetActive(true);
-    }
-
-    private void CheckInput(KeyCode pressedKey)
-    {
-        if (pressedKey == targetSequence[currentIndex])
-        {
-            UpdateSequenceUI(currentIndex, true);
-        }
-        else
-        {
-            miss_count++;
-
-            UpdateSequenceUI(currentIndex, false);
-        }
-
+        pressedAt[currentIndex] = Time.unscaledTime;
+        MakingJam.Core.GameAudio.Play("s28_tap_1", .3f);
         currentIndex++;
-
-        if (currentIndex >= targetSequence.Count)
-        {
-            EndGame();
-        }
+        remainingTime = timeLimit;
+        if (currentIndex < Count) return;
+        EndGame(missCount <= PerfectMisses && totalTime <= PerfectSeconds ? RescueResult.Perfect : RescueResult.Good);
     }
 
-    public void EndGame()
+    void Miss()
+    {
+        missCount++;
+        remainingTime = timeLimit;
+        Flash();
+    }
+
+    void EndGame(string result)
     {
         isPlaying = false;
-
-        if(miss_count <=1 && totalTime <= 3.6f)
-        {
-            result = "Perfect";
-        }
-        else if(miss_count <= 1)
-        {
-            result = "Good";
-        }
-        else
-        {
-            result = "Miss";
-        }
-
-        Debug.Log(result);
-
-        Panel.SetActive(false);
-
-        StartCoroutine(ShowResult());
-    }
-
-    IEnumerator ShowResult()
-    {
-        ShowCutScene(result);
-
-        yield return new WaitForSeconds(1.5f);
-
-        HideCutScene();
-
-        Finish(result);
-    }
-
-    private void InitSequenceUI()
-    {
-        for(int i = 0; i < targetSequence.Count; i++)
-        {
-            arrows[i].sprite = arrow_sprites[GetKeyCodeID(targetSequence[i])];
-            arrows[i].color = Color.white;
-        }
-    }
-
-    private int GetKeyCodeID(KeyCode key)
-    {
-        int i;
-        for(i = 0; i < arrowPool.Length; i++)
-        {
-            if (key == arrowPool[i]) return i;
-        }
-
-        return -1;
-    }
-
-    private void UpdateSequenceUI(int id, bool isSuccess)
-    {
-        if (isSuccess)
-        {
-            arrows[id].color = new Color(70 / 255f, 221 / 255f, 176 / 255f);
-        }
-
-        else
-        {
-            arrows[id].color = new Color(246 / 255f, 70 / 255f, 84 / 255f);
-        }
+        Conclude(result);
     }
 }

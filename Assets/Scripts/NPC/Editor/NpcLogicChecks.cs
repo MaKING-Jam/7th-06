@@ -13,6 +13,9 @@ namespace MakingJam.NPC
             CheckPatrol();
             CheckMapPatrol();
             CheckWitness();
+            CheckAttention();
+            CheckEntrance();
+            CheckDeparture();
             CheckOfficer();
             var visitor = new PatrolBrain(false, Vector2.zero, new[] { Vector2.left * 12 }, 5);
             visitor.SetVisits(new[] { Vector2.right });
@@ -162,20 +165,104 @@ namespace MakingJam.NPC
                 director.ResetRound();
                 director.BeginIncident(NpcQuest.Cat, Vector2.left * 14, null);
                 var near = director.BeginIncident(NpcQuest.Ladder, Vector2.right * 11, null);
-                director.UseMegaphone(Vector2.zero, 5, 22);
+                director.UseMegaphone(Vector2.zero, 5, 22, 22);
                 Require(actor.Brain.Focus == near.Position && actor.Brain.Suspicion == 0, "nearest rescue");
                 for (int i = 0; i < 30; i++) director.StepSimulation(.1f);
                 Require(Mathf.Abs(actor.Brain.Suspicion - 11) < .01f, "half horn gain");
                 for (int i = 0; i < 30; i++) director.StepSimulation(.1f);
                 Require(Mathf.Abs(actor.Brain.Suspicion - 22) < .01f, "full horn gain");
                 director.ResetRound();
-                director.UseMegaphone(actor.Brain.Position, 5, 22);
+                director.BeginIncident(NpcQuest.Ladder, Vector2.right * 11, null);
+                actor.Brain.RaiseSuspicion(80);
+                director.UseMegaphone(Vector2.zero, 5, 35, 35);
+                for (int i = 0; i < 60; i++) director.StepSimulation(.1f);
+                Require(!actor.Brain.IsWitness && actor.Brain.Suspicion <= NpcTuning.MegaphoneSuspicionCap + .01f,
+                    "horn never fills suspicion");
+                director.ResetRound();
+                director.UseMegaphone(actor.Brain.Position, 5, 22, 22);
                 Require(actor.Brain.Focus == actor.Brain.Position, "fallback to caller");
                 director.ResetRound();
                 director.StepSimulation(.1f);
                 Require(actor.Brain.Suspicion == 0, "clear horn on reset");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        static void CheckAttention()
+        {
+            var actor = new PatrolBrain(false, Vector2.zero, new[] { Vector2.right * 6 }, 1);
+            Step(actor, true, true);
+            var stop = actor.Position;
+            Require(stop.x > 0 && !actor.WatchingPlayer, "walk below 20");
+            actor.Tick(.1f, true, 100, Vector2.zero, 12, 0, Vector2.right);
+            Require(actor.WatchingPlayer && actor.Position == stop, "pause at 20");
+            actor.Tick(.3f, true, 100, Vector2.zero, 12, 0, new Vector2(2, .5f));
+            Require(actor.HighlySuspicious && actor.Facing.y > 0, "track at 50");
+            var facing = actor.Facing;
+            actor.ResetObservation(true);
+            Require(actor.Suspicion == 50 && actor.WatchingPlayer, "carry suspicion into next round");
+            actor.Tick(3, false, 0, Vector2.zero, 12, 0, Vector2.left);
+            Require(actor.Position == stop && actor.Facing == facing, "hold last direction at 14");
+            actor.Tick(.4f, false, 0, Vector2.zero, 12, 0);
+            Require(!actor.WatchingPlayer && actor.Position.x > stop.x, "resume below 10");
+            actor.RaiseSuspicion(30);
+            Step(actor, true);
+            Require(!actor.WatchingPlayer, "horn alone does not stop patrol");
+            Step(actor, true, true);
+            actor.Gather(Vector2.up, Vector2.up);
+            Require(!actor.WatchingPlayer && actor.State == NpcState.Gathering, "incident takes priority");
+            actor.ResetObservation();
+            Require(actor.Suspicion == 0, "new game clears suspicion");
+            actor.RaiseSuspicion(100);
+            actor.ResetObservation(true);
+            Require(actor.IsWitness && actor.Suspicion == 100, "continue reporting across rounds");
+            var officer = new PatrolBrain(true, Vector2.zero, null, 2);
+            officer.RaiseSuspicion(60);
+            officer.ResetObservation(true);
+            Require(officer.Suspicion == 60 && !officer.WatchingPlayer, "carry officer suspicion without pausing");
+        }
+
+        static void CheckEntrance()
+        {
+            var actor = new PatrolBrain(false, Vector2.zero, null, 1);
+            actor.EnterFrom(Vector2.up, .3f);
+            Step(actor, true, true);
+            Require(actor.Entering && actor.EntryAlpha == 0 && actor.Suspicion == 0, "delayed entry");
+            for (int i = 0; i < 6; i++) Step(actor);
+            Require(!actor.Entering && actor.Position.y < 1 && actor.EntryAlpha == 1, "walk out of door");
+            actor.EnterFrom(Vector2.up, 0);
+            Step(actor);
+            Step(actor, true, true);
+            Require(actor.SeesPlayer && actor.Suspicion == 10, "visible newcomer can observe");
+        }
+
+        static void CheckDeparture()
+        {
+            var guest = new PatrolBrain(false, Vector2.zero, null, 1) { GatherSpeed = 1.4f };
+            var door = new Vector2(2, 3.5f);
+            guest.EnterFrom(door, 0);
+            var seat = door + Vector2.down * 6;
+            guest.Gather(seat, seat);
+            for (int i = 0; i < 50; i++) Step(guest);
+            Require(guest.IsWatching && guest.EntryAlpha == 1, "arrive before departure");
+            guest.Release(false);
+            guest.LeaveThroughDoor();
+            for (int i = 0; i < 16; i++) Step(guest, true, true);
+            Require(guest.Departing && guest.ExitAlpha == 1 && guest.Position.y < door.y - 3,
+                "still walking after old dismissal time");
+            Require(guest.Velocity.y > 0 && !guest.SeesPlayer && guest.Suspicion == 0,
+                "exit without observing");
+            bool faded = false;
+            for (int i = 0; i < 40; i++)
+            {
+                Step(guest);
+                if (guest.ExitAlpha > 0 && guest.ExitAlpha < 1)
+                {
+                    faded = true;
+                    Require(Vector2.Distance(door, guest.Position) <= .48f, "fade near original door");
+                }
+            }
+            Require(faded && guest.ExitAlpha == 0, "finish gradual departure");
         }
 
         static void CheckWitness()

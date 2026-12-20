@@ -1,133 +1,132 @@
-using MakingJam.NPC;
-using System.Collections;
-using System.Collections.Generic;
-using System.Numerics;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 public static class PlayerInfo
 {
+    // 라운드마다 박수 1,000을 넘겨야 다음 라운드로 간다.
+    public const float RoundGoal = 1000f;
+
+    // 누적 박수
     public static float score;
+    // 이번 라운드가 시작될 때의 누적 박수
+    public static float roundBase;
+
+    public static float RoundScore => score - roundBase;
+
+    public static void Reset() => score = roundBase = 0;
 }
 
+// 박수 점수: 구출 직후 2초 동안 Space 연타(박수 유도)를 세고, 관객 수·판정 배수와 합쳐 점수를 더한다.
+// 점수 = 관객 수 × 기본 박수 × 판정 배수 × (1 + 선동 보너스) × 상황 배수(정의로 근처·반복 페널티)
+// 박수 유도 창 그리기는 ClapBoard가 맡는다.
 public class ClapScore : MonoBehaviour
 {
-    [SerializeField] Transform police;
+    const float ClapSeconds = 2f;
+    // 선동 보너스 상한 (+50%)
+    const float MaxClapBonus = .5f;
 
-    [SerializeField] Transform quest;
-
+    // 판정 배수: [0] Perfect, [1] Good, [2] Miss
     [SerializeField] float[] performance;
 
     [SerializeField] float BASE_APPLAUSE = 15;
 
+    // 박수 유도 한 번당 선동 보너스 비율 (0.05 = 5%)
     [SerializeField] float clapBonusPoint;
-
-    [SerializeField] float repeatMinus;
-
-    [SerializeField] float[] policeDistanceBonus;
-
-
-    [SerializeField] TrapSolve[] traps;
-
-    [SerializeField] Slider Timer;
-
-    [SerializeField] TextMeshProUGUI count_text;
 
     [SerializeField] TextMeshProUGUI score_text;
 
     [SerializeField] Slider score_slider;
 
-    private bool isClapping = false;
+    readonly ClapBoard board = new ClapBoard();
+    bool isClapping;
+    float performanceScore = 1, remainingTime;
+    int claps, shownScore = -1;
 
-    private float performanceScore;
+    // 마지막 박수 유도 창에서 친 횟수. 창이 닫힌 뒤 주민 머리 위 박수 연출 길이에 쓴다.
+    public int LastClaps { get; private set; }
 
-    private int claps;
-
-    private float remainingTime;
-    private float timeLimit = 2f;
-
-    public NpcTeamBridge npc;
-
-
-    private void Start()
+    void Start()
     {
-        PlayerInfo.score = 0;
-
+        PlayerInfo.Reset();
         performanceScore = 1;
-
         UpdateUI();
     }
 
-    private void Update()
+    void Update()
     {
+        // 라운드가 바뀌면 이번 라운드 박수가 0부터 다시 센다.
+        if ((int)PlayerInfo.RoundScore != shownScore) UpdateUI();
         if (!isClapping) return;
-
         remainingTime -= Time.deltaTime;
-
-        Timer.value = remainingTime / timeLimit;
-
-        if (Input.GetKeyDown(KeyCode.Space))
-        {
-            claps++;
-
-            count_text.text = claps.ToString();
-        }
+        if (remainingTime <= 0 || CutIn.Active || !Input.GetKeyDown(KeyCode.Space)) return;
+        claps++;
+        board.Clap();
+        MakingJam.Core.GameAudio.Play("s33_clap_1", .45f);
     }
 
-    public void StartClap(int id, string result)
+    public void StartClap(string result)
     {
         isClapping = true;
-
-        SetPerformanceScore(id, result);
-
+        performanceScore = Multiplier(result);
         claps = 0;
-
-        count_text.text = "0";
-
-        remainingTime = timeLimit;
+        remainingTime = ClapSeconds;
+        board.Open(result, performanceScore);
     }
 
     public void EndClap()
     {
         isClapping = false;
+        LastClaps = claps;
     }
 
-    public void CalculateScore(int audience, float factor)
+    float ClapBonus => Mathf.Min(MaxClapBonus, claps * clapBonusPoint);
+
+    // factor: 정의로 근처 배수 × 같은 수법 반복 페널티. 정의로가 구하면 0이라 점수가 없다.
+    // 반환값: 이번에 더한 박수 (들키면 되돌리기 위해 사고별로 기억해 둔다)
+    public int CalculateScore(int audience, float factor)
     {
-        float score = audience * BASE_APPLAUSE * performanceScore + clapBonusPoint * claps * factor;
+        int gain = Mathf.RoundToInt(audience * BASE_APPLAUSE * performanceScore * (1 + ClapBonus) * factor);
+        PlayerInfo.score += gain;
 
-        Debug.Log(audience + " " + performanceScore + " " + claps + " " + factor);
-        Debug.Log("Score: " + score);
+        // 박수 유도 창이 없는 바나나 구출에 이전 판정·박수 수가 남지 않게 비운다.
+        claps = 0;
+        performanceScore = 1;
 
-        PlayerInfo.score += score;
+        UpdateUI();
+        return gain;
+    }
 
+    // 바나나 연쇄 충돌 콤보처럼 관객과 상관없이 바로 더하는 박수
+    public void AddPoints(int points)
+    {
+        PlayerInfo.score += points;
         UpdateUI();
     }
 
-    public void SetPerformanceScore(int id, string result)
+    // 들킨 사고로 받은 박수를 0점 처리한다. 누적 박수는 0 아래로 내려가지 않는다.
+    public void RemovePoints(int points)
     {
-        if(result == "Perfect")
-        {
-            performanceScore = performance[0];
-        }
-        else if(result == "Good")
-        {
-            performanceScore = performance[1];
-        }
-        else
-        {
-            performanceScore = performance[2];
-        }
-
-        Debug.Log(result);
-
+        PlayerInfo.score = Mathf.Max(0, PlayerInfo.score - points);
+        UpdateUI();
     }
 
+    float Multiplier(string result) =>
+        result == RescueResult.Perfect ? performance[0] :
+        result == RescueResult.Good ? performance[1] : performance[2];
+
+    // 점수판: 이번 라운드 박수 / 1000
     public void UpdateUI()
     {
-        score_text.text = ((int)PlayerInfo.score).ToString() + " / 1000";
+        shownScore = (int)PlayerInfo.RoundScore;
+        score_text.text = $"{shownScore} / {PlayerInfo.RoundGoal:0}";
+        score_slider.value = PlayerInfo.RoundScore / PlayerInfo.RoundGoal;
+        // 슬라이더 채움 이미지는 값이 0이어도 둥근 끝 너비만큼 남아 보이므로 0점일 때는 숨긴다.
+        if (score_slider.fillRect) score_slider.fillRect.gameObject.SetActive(score_slider.value > 0);
+    }
 
-        score_slider.value = PlayerInfo.score / 1000;
+    void OnGUI()
+    {
+        if (isClapping) board.Draw(claps, remainingTime / ClapSeconds, ClapBonus);
     }
 }
